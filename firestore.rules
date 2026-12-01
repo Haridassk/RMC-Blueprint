@@ -1,0 +1,239 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'haridass.govt@gmail.com' ||
+        request.auth.token.email == 'haridass.krishnan@concreteoem.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/qc_admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPlant(plant) {
+      return plant is string && plant.size() <= 40 && plant in [
+        'Hoskote',
+        'Vishwanathapura',
+        'Sarjapura',
+        'Bagaluru',
+        'Madurai'
+      ];
+    }
+
+    function isValidQcEntry(data) {
+      return data is map
+        && data.keys().hasAll(['date', 'month', 'plant', 'testType', 'data', 'ownerId', 'createdBy', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['date', 'month', 'plant', 'testType', 'data', 'ownerId', 'createdBy', 'isSample', 'createdAt', 'updatedAt'])
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && isValidPlant(data.plant)
+        && data.testType is string && data.testType.size() >= 1 && data.testType.size() <= 64 && data.testType.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.data is map && data.data.keys().size() <= 20
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdBy is string && data.createdBy.size() >= 3 && data.createdBy.size() <= 160
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomFormat(data) {
+      return data is map
+        && data.keys().hasAll(['title', 'sheetName', 'section', 'isCode', 'chartType', 'fields', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'sheetName', 'section', 'isCode', 'chartType', 'fields', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 31
+        && data.section is string && data.section.size() <= 20 && data.section == 'custom'
+        && data.isCode is string && data.isCode.size() >= 1 && data.isCode.size() <= 60
+        && data.chartType is string && data.chartType.size() <= 20 && data.chartType in ['bar', 'line', 'pie']
+        && data.fields is list && data.fields.size() >= 1 && data.fields.size() <= 15 && data.fields[0] is map
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccess(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'email', 'plant', 'role', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'plant', 'role', 'active', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.plant is string && data.plant.size() <= 40 && data.plant in ['All', 'Hoskote', 'Vishwanathapura', 'Sarjapura', 'Bagaluru', 'Madurai']
+        && data.role is string && data.role.size() <= 30 && data.role in ['Super Admin', 'Plant Engineer']
+        && data.active is bool
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppSetting(data) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['customTagline', 'ownerId', 'updatedAt'])
+        && (!('customTagline' in data) || (data.customTagline is string && data.customTagline.size() <= 160))
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data is map
+        && data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Quality Control Entries
+    match /qc_entries/{entryId} {
+      allow get: if isVerified() && isValidId(entryId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid || isBootstrapAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidQcEntry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isValidQcEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().testType == existing().testType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'month', 'plant', 'data', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(entryId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // 2. Custom Quality Test Formats
+    match /qc_custom_formats/{formatId} {
+      allow get: if isVerified() && isValidId(formatId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid || isBootstrapAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(formatId)
+        && isValidCustomFormat(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified()
+        && isValidId(formatId)
+        && isValidCustomFormat(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sheetName', 'isCode', 'chartType', 'fields', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(formatId) && isAdmin();
+    }
+
+    // 3. Team Access Roster (PII Isolated)
+    match /qc_user_access/{accessId} {
+      allow get: if isVerified() && isValidId(accessId) && (
+        existing().email == request.auth.token.email || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.email == request.auth.token.email || isBootstrapAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(accessId)
+        && isValidUserAccess(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified()
+        && isValidId(accessId)
+        && isValidUserAccess(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'plant', 'role', 'active', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(accessId) && isAdmin();
+    }
+
+    // 4. Workspace Settings
+    match /qc_settings/{settingId} {
+      allow get: if isVerified() && isValidId(settingId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid || isBootstrapAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(settingId)
+        && isValidAppSetting(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified()
+        && isValidId(settingId)
+        && isValidAppSetting(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customTagline', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerified() && isValidId(settingId) && isAdmin();
+    }
+
+    // 5. Admin Registry
+    match /qc_admins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (
+        request.auth.uid == uid || isBootstrapAdmin()
+      );
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidAdminRole(incoming())
+        && incoming().createdAt == request.time
+        && isBootstrapAdmin();
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(uid) && isBootstrapAdmin();
+    }
+  }
+}

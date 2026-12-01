@@ -1,0 +1,8 @@
+{
+  "name": "Remix Concrete OEM Monthly Quality Dashboard",
+  "description": "Monthly ready-mix concrete quality testing, IS 383 sieve compliance, performance scoring, and multi-plant incident analytics dashboard for Concrete OEM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

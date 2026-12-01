@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "QcEntry": {
+      "title": "Quality Control Entry",
+      "description": "A daily ready-mix concrete production log or IS quality test record for a plant.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "ISO calendar date YYYY-MM-DD"
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "minLength": 7,
+          "maxLength": 7,
+          "description": "Year-month key YYYY-MM"
+        },
+        "plant": {
+          "type": "string",
+          "enum": ["Hoskote", "Vishwanathapura", "Sarjapura", "Bagaluru", "Madurai"],
+          "maxLength": 40,
+          "description": "RMC plant location"
+        },
+        "testType": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Standard or custom test format identifier"
+        },
+        "data": {
+          "type": "object",
+          "description": "Map of measured test parameter values"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the creator"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Email address of the engineer who logged the entry"
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Whether this entry was created by the sample format loader"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": ["date", "month", "plant", "testType", "data", "ownerId", "createdBy", "isSample", "createdAt", "updatedAt"]
+    },
+    "CustomTestFormat": {
+      "title": "Custom Quality Test Format",
+      "description": "Super Admin defined custom quality test format schema.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "sheetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 31
+        },
+        "section": {
+          "type": "string",
+          "enum": ["custom"],
+          "maxLength": 20
+        },
+        "isCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "chartType": {
+          "type": "string",
+          "enum": ["bar", "line", "pie"],
+          "maxLength": 20
+        },
+        "fields": {
+          "type": "array",
+          "description": "Bounded list of up to 15 field definitions"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "sheetName", "section", "isCode", "chartType", "fields", "ownerId", "createdAt", "updatedAt"]
+    },
+    "UserAccess": {
+      "title": "Authorized Plant User",
+      "description": "Team member access record mapping an engineer email to a plant role.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "plant": {
+          "type": "string",
+          "enum": ["All", "Hoskote", "Vishwanathapura", "Sarjapura", "Bagaluru", "Madurai"],
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Super Admin", "Plant Engineer"],
+          "maxLength": 30
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "plant", "role", "active", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppSetting": {
+      "title": "Application Setting",
+      "description": "Workspace configuration document such as custom branding metadata.",
+      "type": "object",
+      "properties": {
+        "customTagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "Admin Role Marker",
+      "description": "Trusted marker document granting Super Admin privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/qc_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/QcEntry" },
+      "description": "Daily quality test entries and production logs across all 5 RMC plants."
+    },
+    "/qc_custom_formats/{formatId}": {
+      "schema": { "$ref": "#/entities/CustomTestFormat" },
+      "description": "Custom test formats defined by Super Admins."
+    },
+    "/qc_user_access/{accessId}": {
+      "schema": { "$ref": "#/entities/UserAccess" },
+      "description": "PII-isolated authorized engineer roster and plant role assignments."
+    },
+    "/qc_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Workspace settings documents."
+    },
+    "/qc_admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted admin UID registry."
+    }
+  }
+}

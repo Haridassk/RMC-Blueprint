@@ -1,0 +1,3004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concrete OEM — Quality Testing Dashboard & Management</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0f9fb',
+              100: '#d7f0f5',
+              200: '#b2e1eb',
+              500: '#155E75',
+              600: '#0F4C5C',
+              700: '#0c3d4a',
+              800: '#092e38',
+              900: '#1E1B4B'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js & SheetJS (xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Chart containers */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 260px;
+    }
+    .chart-box-sm {
+      position: relative;
+      width: 100%;
+      height: 230px;
+    }
+    .chart-box-lg {
+      position: relative;
+      width: 100%;
+      height: 300px;
+    }
+
+    /* Print / PDF Executive Report styling */
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .print-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+      .print-full { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+      .shadow-sm, .shadow-md, .shadow-lg { box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-brand-100 selection:text-brand-800">
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION CONTAINER                                          -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRMATION MODAL (No browser alert/confirm)                  -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon-wrap" class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1">
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-6">
+        <button id="confirm-cancel-btn" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- EMAIL LOGIN & ROLE-BASED ACCESS GATE                                  -->
+  <!-- ===================================================================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-brand-50/50 to-slate-200">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden">
+      <!-- Top Brand Accent -->
+      <div class="h-2 bg-gradient-to-r from-brand-700 via-brand-500 to-cyan-600"></div>
+
+      <div class="p-7 sm:p-8">
+        <!-- Brand Logo Block -->
+        <div class="flex flex-col items-center text-center mb-6">
+          <div id="login-logo-container" class="mb-2"></div>
+          <p class="text-xs font-semibold tracking-wide text-brand-900 mt-1">Tomorrow's Innovative Concrete, Today.</p>
+          <span class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-brand-50 text-brand-600 border border-brand-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            RMC Quality Testing & Executive Portal
+          </span>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Authorized Email ID</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="login-email" type="email" required placeholder="name@concreteoem.com"
+                class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition" />
+            </div>
+          </div>
+
+          <div>
+            <label for="login-passcode" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Access Passcode <span class="text-slate-400 font-normal normal-case">(Optional / Plant PIN)</span></label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="login-passcode" type="password" placeholder="Enter passcode or leave blank for quick email access"
+                class="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition" />
+            </div>
+          </div>
+
+          <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+
+          <button type="submit" id="login-submit-btn"
+            class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            Sign In to Quality Dashboard
+          </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="relative my-5">
+          <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+          <div class="relative flex justify-center text-xs"><span class="bg-white px-2.5 text-slate-400 font-medium">Quick Access</span></div>
+        </div>
+
+        <!-- One-Click Super Admin Access -->
+        <button id="quick-superadmin-btn" type="button"
+          class="w-full py-2.5 px-4 bg-slate-50 hover:bg-brand-50 text-brand-700 border border-brand-200 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-brand-600"></i>
+          Super Admin Quick Login (haridass.krishnan@concreteoem.com)
+        </button>
+
+        <!-- Connection Status -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <span id="login-cloud-status" class="inline-flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            Connecting to Cloud Sync...
+          </span>
+          <span>5 Plants • 20+ IS Test Formats</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION SHELL (DASHBOARD ANALYSIS REPORT)                    -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- STICKY TOP HEADER -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="header-logo-container" class="shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">Concrete OEM</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 text-brand-700 border border-brand-200">QC Analytics</span>
+            </div>
+            <p class="text-[11px] font-medium text-brand-900/90 truncate">Tomorrow's Innovative Concrete, Today.</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons Toolbar -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 no-print">
+          <button onclick="openDailyEntryModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Daily Entry</span>
+          </button>
+
+          <button onclick="openManageEntriesModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl transition">
+            <i data-lucide="table-2" class="w-4 h-4 text-brand-600"></i>
+            <span class="hidden md:inline">Manage Entries</span>
+          </button>
+
+          <button id="btn-add-format" onclick="openCustomFormatModal()" class="hidden inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl transition">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+            <span class="hidden lg:inline">+ Test Format</span>
+          </button>
+
+          <button onclick="openTeamShareModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl transition">
+            <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+            <span class="hidden md:inline">Team & Share</span>
+          </button>
+
+          <button onclick="openStorageModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl transition">
+            <i data-lucide="hard-drive" class="w-4 h-4 text-amber-600"></i>
+            <span class="hidden lg:inline">Storage & Excel</span>
+            <span id="local-sync-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500"></span>
+          </button>
+
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl transition" title="Print / Export PDF Report">
+            <i data-lucide="printer" class="w-4 h-4 text-slate-600"></i>
+            <span class="hidden xl:inline">Print / PDF</span>
+          </button>
+
+          <!-- User Pill & Logout -->
+          <div class="flex items-center gap-2 pl-2 ml-1 border-l border-slate-200">
+            <div class="text-right hidden sm:block leading-tight">
+              <div id="user-display-email" class="text-xs font-semibold text-slate-800 max-w-[160px] truncate"></div>
+              <div id="user-display-role" class="text-[10px] font-semibold text-brand-600"></div>
+            </div>
+            <button onclick="logoutUser()" title="Sign Out" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GLOBAL FILTER BAR & SECTION JUMP NAV -->
+      <div class="bg-slate-50/90 border-t border-slate-200/80 no-print">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
+          <!-- Filters -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-brand-600"></i>
+              <label for="filter-plant" class="text-[11px] font-semibold text-slate-500">Plant:</label>
+              <select id="filter-plant" onchange="onFilterChange()" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer pr-1">
+                <option value="All">All 5 Plants</option>
+                <option value="Hoskote">Hoskote</option>
+                <option value="Vishwanathapura">Vishwanathapura</option>
+                <option value="Sarjapura">Sarjapura</option>
+                <option value="Bagaluru">Bagaluru</option>
+                <option value="Madurai">Madurai</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-600"></i>
+              <label for="filter-month" class="text-[11px] font-semibold text-slate-500">Month:</label>
+              <select id="filter-month" onchange="onFilterChange()" class="text-xs font-semibold text-slate-800 bg-transparent outline-none cursor-pointer pr-1">
+                <option value="All">All Months</option>
+              </select>
+            </div>
+
+            <span id="cloud-live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Cloud Synced
+            </span>
+          </div>
+
+          <!-- Section Quick Jump Pills -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-semibold">
+            <a href="#sec-overview" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-brand-500 hover:text-brand-700 whitespace-nowrap transition">Overview</a>
+            <a href="#sec-sieve" class="px-2.5 py-1 rounded-lg bg-brand-50 border border-brand-200 text-brand-700 hover:bg-brand-100 whitespace-nowrap transition">Sieve Analysis (20/12.5/C-Sand)</a>
+            <a href="#sec-aggregates" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-brand-500 hover:text-brand-700 whitespace-nowrap transition">Aggregates</a>
+            <a href="#sec-binders" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-brand-500 hover:text-brand-700 whitespace-nowrap transition">Cement, Water & Admixtures</a>
+            <a href="#sec-operations" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-brand-500 hover:text-brand-700 whitespace-nowrap transition">Ops, Trials & Incidents</a>
+            <a href="#sec-custom" id="nav-custom-link" class="hidden px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 whitespace-nowrap transition">Custom Formats</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN DASHBOARD REPORT CONTENT                                         -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-6 space-y-8 print-full">
+
+      <!-- Print Report Header (Visible only in Print/PDF) -->
+      <div class="hidden print:flex items-center justify-between border-b-2 border-brand-600 pb-4 mb-4">
+        <div>
+          <h1 class="text-2xl font-extrabold text-brand-700">Concrete OEM — Quality Testing Analysis Report</h1>
+          <p class="text-xs text-slate-600">Tomorrow's Innovative Concrete, Today.</p>
+        </div>
+        <div class="text-right text-xs text-slate-600">
+          <div id="print-filter-summary" class="font-semibold text-slate-900"></div>
+          <div id="print-timestamp"></div>
+        </div>
+      </div>
+
+      <!-- EMPTY STATE BANNER (Shown when database is clean/empty) -->
+      <div id="empty-state-banner" class="hidden bg-white rounded-2xl border border-dashed border-brand-300 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 no-print">
+        <div class="flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+            <i data-lucide="database" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Your Quality Testing Database is Ready & Clean</h2>
+            <p class="text-xs text-slate-600 mt-1 max-w-2xl">
+              Start logging real daily entries across all 5 plants and 20 IS quality formats, import your Excel workbook, or load sample format data to preview all charts & IS 383 grading curves immediately.
+            </p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button onclick="openDailyEntryModal()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl transition">
+            + Add First Daily Entry
+          </button>
+          <button onclick="loadSampleFormatData()" class="px-3.5 py-2 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold rounded-xl transition">
+            Load Sample Format Data
+          </button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- SECTION A: EXECUTIVE KPI SUMMARY & CORE CHARTS                      -->
+      <!-- =================================================================== -->
+      <section id="sec-overview" class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-1.5 h-6 rounded-full bg-brand-600"></span>
+              Executive Quality & Production Overview
+            </h2>
+            <p id="active-scope-subtitle" class="text-xs text-slate-500 mt-0.5 ml-3.5">Showing consolidated report for All 5 Plants • All Months</p>
+          </div>
+          <div id="sample-data-badge" class="hidden no-print flex items-center gap-2 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+            <span class="text-xs font-semibold text-amber-800">Sample Data Active</span>
+            <button onclick="confirmClearSampleData()" class="text-xs font-bold text-rose-600 hover:underline">Clear Sample Data</button>
+          </div>
+        </div>
+
+        <!-- 4 TOP KPI CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- KPI 1: Total Production Volume -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition print-break-inside-avoid">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Production Volume</p>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                  <span id="kpi-total-vol" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+                  <span class="text-xs font-semibold text-slate-500">m³</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                <i data-lucide="boxes" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Target: <strong id="kpi-target-vol" class="text-slate-700">0 m³</strong></span>
+              <span id="kpi-achievement-pill" class="px-2 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700">0% Achieved</span>
+            </div>
+          </div>
+
+          <!-- KPI 2: Total Rejection Quantity -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition print-break-inside-avoid">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Rejection Quantity</p>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                  <span id="kpi-total-rej" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0</span>
+                  <span class="text-xs font-semibold text-slate-500">m³</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="x-octagon" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Rejection Rate</span>
+              <span id="kpi-rej-pct" class="px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700">0.00%</span>
+            </div>
+          </div>
+
+          <!-- KPI 3: Total Wastage Quantity -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition print-break-inside-avoid">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Wastage Quantity</p>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                  <span id="kpi-total-waste" class="text-2xl sm:text-3xl font-extrabold text-amber-600">0</span>
+                  <span class="text-xs font-semibold text-slate-500">m³</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Wastage Rate</span>
+              <span id="kpi-waste-pct" class="px-2 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-700">0.00%</span>
+            </div>
+          </div>
+
+          <!-- KPI 4: Total Quality Tests Logged -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition print-break-inside-avoid">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quality Tests Logged</p>
+                <div class="flex items-baseline gap-1.5 mt-2">
+                  <span id="kpi-total-tests" class="text-2xl sm:text-3xl font-extrabold text-brand-700">0</span>
+                  <span class="text-xs font-semibold text-slate-500">entries</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Active Formats</span>
+              <span id="kpi-active-formats" class="px-2 py-0.5 rounded-full font-semibold bg-brand-50 text-brand-700">0 / 20</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CORE CHART 1: LOCATION-WISE VOLUME, REJECTION & WASTAGE + PIE SHARE + TABLE -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 print-break-inside-avoid">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Location-wise Production Volume, Rejection & Wastage Analysis</h3>
+              <p class="text-xs text-slate-500">Plant-by-plant performance across Hoskote, Vishwanathapura, Sarjapura, Bagaluru & Madurai</p>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">Grouped Bar + Volume Share Pie + Data Table</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-5">
+            <div class="lg:col-span-2">
+              <div class="chart-box-lg">
+                <canvas id="chart-location-bar"></canvas>
+              </div>
+            </div>
+            <div class="flex flex-col justify-center">
+              <p class="text-xs font-semibold text-slate-600 text-center mb-2">Plant-wise Production Volume Share (%)</p>
+              <div class="chart-box">
+                <canvas id="chart-location-pie"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-3.5 py-2.5 font-bold">Plant Location</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Target (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Actual Volume (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Achievement %</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Rejection (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Rej %</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Wastage (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Waste %</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Tests Logged</th>
+                </tr>
+              </thead>
+              <tbody id="table-location-summary" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CORE CHART 2: MONTH-WISE ANALYSIS DASHBOARD -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 print-break-inside-avoid">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Month-wise Trend Analysis (Volume, Rejection, Wastage & 28-Day Cement Strength)</h3>
+              <p class="text-xs text-slate-500">Multi-month operational & quality trend tracking</p>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">Combo Bar/Line + Monthly Table</span>
+          </div>
+
+          <div class="chart-box-lg mb-5">
+            <canvas id="chart-monthly-trend"></canvas>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="px-3.5 py-2.5 font-bold">Month</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Target (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Production (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Rejection (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Wastage (m³)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Avg 28D Cement (MPa)</th>
+                  <th class="px-3.5 py-2.5 font-bold text-right">Total Entries</th>
+                </tr>
+              </thead>
+              <tbody id="table-monthly-summary" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION B: DEDICATED AGGREGATE SIEVE ANALYSIS DASHBOARD             -->
+      <!-- Separate Modules for 20 mm, 12.5 mm, and C Sand (IS 383 Limits)     -->
+      <!-- =================================================================== -->
+      <section id="sec-sieve" class="space-y-4">
+        <div class="bg-gradient-to-r from-brand-700 via-brand-600 to-cyan-700 rounded-2xl p-5 text-white shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="layers" class="w-5 h-5 text-cyan-200"></i>
+                <h2 class="text-base sm:text-lg font-bold tracking-tight">Aggregate Sieve Analysis Dashboard (IS 383 Grading Curves)</h2>
+              </div>
+              <p class="text-xs text-cyan-100 mt-0.5">Separate grading curves & compliance reports for 20 mm Coarse Aggregate, 12.5 mm Coarse Aggregate, and C Sand (Fine Aggregate)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 no-print">
+              <button onclick="setSieveTab('all')" id="sieve-tab-all" class="sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-brand-700 shadow-xs">All 3 Modules</button>
+              <button onclick="setSieveTab('20mm')" id="sieve-tab-20mm" class="sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white">20 mm</button>
+              <button onclick="setSieveTab('12_5mm')" id="sieve-tab-12_5mm" class="sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white">12.5 mm</button>
+              <button onclick="setSieveTab('csand')" id="sieve-tab-csand" class="sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white">C Sand</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Dedicated Sieve Cards -->
+        <div id="sieve-cards-grid" class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <!-- 1. 20 mm Coarse Aggregate -->
+          <div id="sieve-card-20mm" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col print-break-inside-avoid">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-brand-50 text-brand-700 border border-brand-200 mb-1">IS 383 — Graded 20 mm</span>
+                <h3 class="text-sm font-bold text-slate-900">20 mm Coarse Aggregate Sieve Analysis</h3>
+              </div>
+              <button onclick="openDailyEntryModal('caSieve', { size: '20 mm' })" class="no-print p-1.5 text-brand-600 hover:bg-brand-50 rounded-lg transition" title="Add 20 mm Sieve Entry">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="chart-box-sm mb-4">
+              <canvas id="chart-sieve-20mm"></canvas>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 mt-auto">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+                  <tr>
+                    <th class="px-2 py-2">Date / Plant</th>
+                    <th class="px-1.5 py-2 text-right">40mm</th>
+                    <th class="px-1.5 py-2 text-right">20mm</th>
+                    <th class="px-1.5 py-2 text-right">12.5</th>
+                    <th class="px-1.5 py-2 text-right">10mm</th>
+                    <th class="px-1.5 py-2 text-right">4.75</th>
+                    <th class="px-2 py-2 text-center">IS 383</th>
+                    <th class="px-2 py-2 text-right no-print">Act</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sieve-20mm" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. 12.5 mm Coarse Aggregate -->
+          <div id="sieve-card-12_5mm" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col print-break-inside-avoid">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200 mb-1">IS 383 — Graded 12.5 mm</span>
+                <h3 class="text-sm font-bold text-slate-900">12.5 mm Coarse Aggregate Sieve Analysis</h3>
+              </div>
+              <button onclick="openDailyEntryModal('caSieve', { size: '12.5 mm' })" class="no-print p-1.5 text-brand-600 hover:bg-brand-50 rounded-lg transition" title="Add 12.5 mm Sieve Entry">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="chart-box-sm mb-4">
+              <canvas id="chart-sieve-12_5mm"></canvas>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 mt-auto">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+                  <tr>
+                    <th class="px-2 py-2">Date / Plant</th>
+                    <th class="px-1.5 py-2 text-right">40mm</th>
+                    <th class="px-1.5 py-2 text-right">20mm</th>
+                    <th class="px-1.5 py-2 text-right">12.5</th>
+                    <th class="px-1.5 py-2 text-right">10mm</th>
+                    <th class="px-1.5 py-2 text-right">4.75</th>
+                    <th class="px-2 py-2 text-center">IS 383</th>
+                    <th class="px-2 py-2 text-right no-print">Act</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sieve-12_5mm" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 3. C Sand (Fine Aggregate / CSS) -->
+          <div id="sieve-card-csand" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col print-break-inside-avoid">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span id="csand-zone-badge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 mb-1">IS 383 — Zone II Limits</span>
+                <h3 class="text-sm font-bold text-slate-900">C Sand (Fine Aggregate) Sieve Analysis</h3>
+              </div>
+              <button onclick="openDailyEntryModal('faSieve')" class="no-print p-1.5 text-brand-600 hover:bg-brand-50 rounded-lg transition" title="Add C Sand Sieve Entry">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="chart-box-sm mb-4">
+              <canvas id="chart-sieve-csand"></canvas>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 mt-auto">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+                  <tr>
+                    <th class="px-2 py-2">Date / Plant</th>
+                    <th class="px-1 py-2">Zone</th>
+                    <th class="px-1 py-2 text-right">4.75</th>
+                    <th class="px-1 py-2 text-right">2.36</th>
+                    <th class="px-1 py-2 text-right">1.18</th>
+                    <th class="px-1 py-2 text-right">600µ</th>
+                    <th class="px-1 py-2 text-right">300µ</th>
+                    <th class="px-1 py-2 text-right">150µ</th>
+                    <th class="px-1.5 py-2 text-center">IS 383</th>
+                    <th class="px-1.5 py-2 text-right no-print">Act</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sieve-csand" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION C: AGGREGATE PHYSICAL TESTS (7 MODULES)                     -->
+      <!-- =================================================================== -->
+      <section id="sec-aggregates" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-6 rounded-full bg-cyan-600"></span>
+            Aggregate Physical & Mechanical Tests
+          </h2>
+          <span class="text-xs text-slate-500">Flakiness/Elongation • Impact Value • Bulk Density • 75µm Fines • Specific Gravity • Water Absorption</span>
+        </div>
+        <div id="grid-aggregates" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION D: CEMENTITIOUS, WATER, ADMIXTURES & RAW MATERIALS          -->
+      <!-- =================================================================== -->
+      <section id="sec-binders" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-6 rounded-full bg-emerald-600"></span>
+            Cement, SCM (GGBS/Fly-Ash), Water, Admixtures & Raw Materials
+          </h2>
+          <span class="text-xs text-slate-500">IS 4031 • IS 456 • IS 9103</span>
+        </div>
+        <div id="grid-binders" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION E: PRODUCTION, TRIALS, TECHNICIANS & QUALITY INCIDENTS      -->
+      <!-- =================================================================== -->
+      <section id="sec-operations" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-6 rounded-full bg-amber-600"></span>
+            Production Log, Mix Trials, Technicians, Rejections, Wastages & Complaints
+          </h2>
+        </div>
+        <div id="grid-operations" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- SECTION F: CUSTOM / ADDITIONAL TEST FORMATS                         -->
+      <!-- =================================================================== -->
+      <section id="sec-custom" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-6 rounded-full bg-indigo-600"></span>
+            Additional / Custom Quality Test Formats
+          </h2>
+          <button onclick="openCustomFormatModal()" class="no-print text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Another Format
+          </button>
+        </div>
+        <div id="grid-custom" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+      </section>
+
+    </main>
+
+    <!-- FOOTER WITH FULL USER ID FOR MULTI-USER DISCOVERABILITY -->
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 text-xs text-slate-500 mt-8">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <strong class="text-slate-700">Concrete OEM</strong> — Tomorrow's Innovative Concrete, Today. | Quality Management Dashboard
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <span>Session UID: <code id="footer-uid" class="bg-slate-100 px-1.5 py-0.5 rounded text-[10px] text-slate-700 select-all">initializing...</code></span>
+          <span id="footer-record-count" class="font-medium text-slate-700">0 total entries</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: DAILY ENTRY / EDIT ENTRY                                     -->
+  <!-- ===================================================================== -->
+  <div id="entry-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 id="entry-modal-title" class="text-base font-bold text-slate-900">New Daily Quality Entry</h3>
+          <p class="text-xs text-slate-500">Updates dashboard charts, tables, cloud storage, and linked local storage automatically</p>
+        </div>
+        <button onclick="closeModal('entry-modal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="entry-form" class="p-6 overflow-y-auto space-y-5 flex-1">
+        <input type="hidden" id="entry-edit-id" value="" />
+
+        <!-- Common Header Fields: Date, Plant, Test Format -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-brand-50/50 p-4 rounded-xl border border-brand-100">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Entry Date *</label>
+            <input type="date" id="entry-date" required class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Plant Location *</label>
+            <select id="entry-plant" required class="w-full px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none">
+              <option value="Hoskote">Hoskote</option>
+              <option value="Vishwanathapura">Vishwanathapura</option>
+              <option value="Sarjapura">Sarjapura</option>
+              <option value="Bagaluru">Bagaluru</option>
+              <option value="Madurai">Madurai</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Test Format *</label>
+            <select id="entry-format" required onchange="renderDynamicEntryFields()" class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none"></select>
+          </div>
+        </div>
+
+        <!-- Dynamic Fields Container -->
+        <div id="entry-dynamic-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </form>
+
+      <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('entry-modal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition">Cancel</button>
+        <button type="button" onclick="saveEntryForm()" id="entry-save-btn" class="px-5 py-2 text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-xs transition flex items-center gap-1.5">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          Save Entry
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: MANAGE ALL ENTRIES (FILTER, EDIT, DELETE)                    -->
+  <!-- ===================================================================== -->
+  <div id="manage-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Manage All Daily Entries</h3>
+          <p class="text-xs text-slate-500">Search, edit, or delete entries across any test format</p>
+        </div>
+        <button onclick="closeModal('manage-modal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-6 py-3 border-b border-slate-200 flex flex-wrap items-center gap-3 bg-white">
+        <select id="manage-filter-format" onchange="renderManageTable()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500">
+          <option value="All">All Test Formats</option>
+        </select>
+        <input type="text" id="manage-search" oninput="renderManageTable()" placeholder="Search date, plant, brand, remarks..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500" />
+        <span id="manage-count" class="text-xs font-semibold text-slate-500">0 entries</span>
+      </div>
+
+      <div class="overflow-y-auto flex-1 p-4">
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5">Date</th>
+                <th class="px-3 py-2.5">Plant</th>
+                <th class="px-3 py-2.5">Test Format</th>
+                <th class="px-3 py-2.5">Key Values Summary</th>
+                <th class="px-3 py-2.5">Logged By</th>
+                <th class="px-3 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="manage-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: TEAM ACCESS MANAGEMENT & SHARE LINK                          -->
+  <!-- ===================================================================== -->
+  <div id="team-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Team Access Control & Share Dashboard Link</h3>
+          <p class="text-xs text-slate-500">Authorize plant engineers by email and share live access to your team</p>
+        </div>
+        <button onclick="closeModal('team-modal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6 flex-1">
+        <!-- Share Link Box -->
+        <div class="bg-brand-50/70 border border-brand-200 rounded-2xl p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <i data-lucide="share-2" class="w-4 h-4 text-brand-700"></i>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-brand-800">Shareable App Link for Your Team</h4>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="share-app-url" type="text" readonly class="flex-1 px-3 py-2 text-xs font-mono bg-white border border-brand-200 rounded-xl text-slate-700 outline-none" />
+            <button onclick="copyShareLink()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shrink-0">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copy Link
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-600 mt-2">
+            <strong>How team sync works:</strong> Send this link to your plant quality engineers. When they sign in with their authorized email below, they will only see & enter data for their assigned plant, and every entry syncs in real time to your Super Admin consolidated dashboard.
+          </p>
+        </div>
+
+        <!-- Super Admin Only: Add/Manage Users -->
+        <div id="team-admin-panel" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-bold text-slate-900">Authorized Plant Users & Super Admins</h4>
+            <span class="text-[11px] text-slate-500">Super Admin Controls</span>
+          </div>
+
+          <form id="add-user-form" onsubmit="saveTeamUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <input id="new-user-name" type="text" required placeholder="Full Name" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500" />
+            <input id="new-user-email" type="email" required placeholder="engineer@concreteoem.com" class="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500" />
+            <select id="new-user-plant" class="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="Hoskote">Hoskote (Plant User)</option>
+              <option value="Vishwanathapura">Vishwanathapura (Plant User)</option>
+              <option value="Sarjapura">Sarjapura (Plant User)</option>
+              <option value="Bagaluru">Bagaluru (Plant User)</option>
+              <option value="Madurai">Madurai (Plant User)</option>
+              <option value="All">All Plants (Super Admin)</option>
+            </select>
+            <button type="submit" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              Grant Access
+            </button>
+          </form>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5">Name</th>
+                  <th class="px-3 py-2.5">Email ID</th>
+                  <th class="px-3 py-2.5">Assigned Plant</th>
+                  <th class="px-3 py-2.5">Role</th>
+                  <th class="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="team-users-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Super Admin Only: Custom Logo Upload -->
+        <div id="branding-admin-panel" class="pt-4 border-t border-slate-200 space-y-2">
+          <h4 class="text-sm font-bold text-slate-900">Company Logo Customization</h4>
+          <p class="text-xs text-slate-500">By default, the built-in crisp vector Concrete OEM logo is used. You can optionally upload a PNG/JPG logo saved to cloud storage.</p>
+          <div class="flex flex-wrap items-center gap-3 mt-2">
+            <label class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-brand-600"></i>
+              Upload Custom Logo (PNG/JPG)
+              <input type="file" accept="image/png,image/jpeg,image/webp" onchange="handleLogoUpload(event)" class="hidden" />
+            </label>
+            <button onclick="resetDefaultLogo()" class="px-3 py-2 text-xs font-medium text-slate-600 hover:text-rose-600">Reset to Default Vector Logo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: ADDITIONAL / CUSTOM TEST FORMAT BUILDER (Super Admin)        -->
+  <!-- ===================================================================== -->
+  <div id="custom-format-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Add New / Custom Quality Test Format</h3>
+          <p class="text-xs text-slate-500">Define a custom test format that instantly appears in Daily Entry and on the Dashboard</p>
+        </div>
+        <button onclick="closeModal('custom-format-modal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Test Format Name *</label>
+            <input id="cf-name" type="text" placeholder="e.g., Cube Compressive Strength (28D)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">IS Code / Category</label>
+            <input id="cf-iscode" type="text" placeholder="e.g., IS 516" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Preferred Dashboard Chart Type</label>
+          <select id="cf-chart-type" class="w-full sm:w-1/2 px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-brand-500">
+            <option value="bar">Bar Chart</option>
+            <option value="line">Line Trend Chart</option>
+            <option value="pie">Pie / Doughnut Chart</option>
+          </select>
+        </div>
+
+        <!-- Dynamic Columns Builder -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-800">Test Columns / Input Fields</label>
+            <button type="button" onclick="addCustomFieldRow()" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-lg transition">+ Add Field</button>
+          </div>
+          <div id="cf-fields-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Existing Custom Formats List -->
+        <div id="existing-cf-wrap" class="hidden pt-4 border-t border-slate-200 space-y-2">
+          <h4 class="text-xs font-bold uppercase text-slate-500">Existing Custom Formats</h4>
+          <div id="existing-cf-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex justify-end gap-2">
+        <button onclick="closeModal('custom-format-modal')" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl">Cancel</button>
+        <button onclick="saveCustomFormat()" class="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs">Create Test Format</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: SYSTEM STORAGE, EXCEL IMPORT/EXPORT & SAMPLE DATA            -->
+  <!-- ===================================================================== -->
+  <div id="storage-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Main System Storage & Excel Workbook Sync</h3>
+          <p class="text-xs text-slate-500">Dual storage: Real-time Cloud Sync + Direct Local PC Storage (.json & 20-sheet .xlsx)</p>
+        </div>
+        <button onclick="closeModal('storage-modal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        <!-- 1. Main System Storage (Local JSON File Link) -->
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="hard-drive" class="w-4 h-4 text-brand-600"></i>
+                Direct Main System Storage (Local File Sync)
+              </h4>
+              <p class="text-xs text-slate-600 mt-0.5">Link a local <code class="text-[11px] bg-white px-1 rounded">.json</code> database file on your computer. Every new/edited entry automatically saves to your local drive as well as Cloud.</p>
+            </div>
+            <span id="local-file-status-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 shrink-0">Not Linked</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="linkLocalSystemFile()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="folder-sync" class="w-3.5 h-3.5"></i>
+              Link Local System File
+            </button>
+            <button onclick="downloadJsonBackup()" class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Download JSON Backup
+            </button>
+            <label class="px-3.5 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              Restore JSON
+              <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. Excel 20-Sheet Export & Import -->
+        <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+              Excel Workbook (.xlsx) — 20-Sheet Format
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Export all 20 quality test formats (plus custom formats) to a single Excel workbook, or import entries from your Concrete OEM Excel file.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="exportToExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              Export 20-Sheet Excel (.xlsx)
+            </button>
+            <label class="px-3.5 py-2 bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-xl cursor-pointer inline-flex items-center gap-1.5">
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              Import Excel (.xlsx)
+              <input type="file" accept=".xlsx,.xls" onchange="importFromExcel(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. Quick Preview Sample Format Data -->
+        <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-3">
+          <div>
+            <h4 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i>
+              Sample Format Data (For Instant Chart Preview)
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Load realistic multi-month sample entries across all 5 plants & 20 test formats to explore all charts, or clear sample records anytime.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="loadSampleFormatData()" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition">
+              Load Sample Format Data
+            </button>
+            <button onclick="confirmClearSampleData()" class="px-3.5 py-2 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold rounded-xl transition">
+              Clear Sample Data Only
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC + FIREBASE REAL-TIME CLOUD SYNC                     -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONSTANTS, PLANTS, IS 383 LIMITS & 20 STANDARD FORMAT SCHEMAS
+    // =========================================================================
+    const PLANTS = ['Hoskote', 'Vishwanathapura', 'Sarjapura', 'Bagaluru', 'Madurai'];
+    const DEFAULT_SUPER_ADMIN = 'haridass.krishnan@concreteoem.com';
+
+    const CHART_COLORS = {
+      teal: '#0F4C5C',
+      tealLight: '#155E75',
+      cyan: '#0891B2',
+      emerald: '#059669',
+      amber: '#D97706',
+      rose: '#E11D48',
+      indigo: '#4F46E5',
+      slate: '#64748B',
+      palette: ['#0F4C5C', '#0891B2', '#059669', '#D97706', '#6366F1', '#E11D48', '#0D9488']
+    };
+
+    // IS 383 Grading Specification Limits (% Passing)
+    const IS383_LIMITS = {
+      '20 mm': {
+        labels: ['40 mm', '20 mm', '12.5 mm', '10 mm', '4.75 mm'],
+        keys: ['sieve40', 'sieve20', 'sieve12_5', 'sieve10', 'sieve4_75'],
+        lower: [100, 95, 55, 25, 0],
+        upper: [100, 100, 85, 55, 10]
+      },
+      '12.5 mm': {
+        labels: ['40 mm', '20 mm', '12.5 mm', '10 mm', '4.75 mm'],
+        keys: ['sieve40', 'sieve20', 'sieve12_5', 'sieve10', 'sieve4_75'],
+        lower: [100, 100, 90, 40, 0],
+        upper: [100, 100, 100, 85, 10]
+      },
+      csand: {
+        labels: ['10 mm', '4.75 mm', '2.36 mm', '1.18 mm', '600 µm', '300 µm', '150 µm'],
+        keys: ['s10', 's4_75', 's2_36', 's1_18', 's600', 's300', 's150'],
+        zones: {
+          'Zone I':   { lower: [100, 90, 60, 30, 15, 5, 0],  upper: [100, 100, 95, 70, 34, 20, 10] },
+          'Zone II':  { lower: [100, 90, 75, 55, 35, 8, 0],  upper: [100, 100, 100, 90, 59, 30, 10] },
+          'Zone III': { lower: [100, 90, 85, 75, 60, 12, 0], upper: [100, 100, 100, 100, 79, 40, 10] },
+          'Zone IV':  { lower: [100, 95, 95, 90, 80, 15, 0], upper: [100, 100, 100, 100, 100, 50, 15] }
+        }
+      }
+    };
+
+    // Exact 20 Standard Test & Operations Formats
+    const STANDARD_FORMATS = [
+      {
+        id: 'production', title: '1. Production Volume Log', sheetName: '1_Production', section: 'operations',
+        isCode: 'Daily Output', chartType: 'bar',
+        fields: [
+          { key: 'totalProd', label: 'Actual Production (m³)', type: 'number', step: '0.1', unit: 'm³', metric: true },
+          { key: 'targetProd', label: 'Target Production (m³)', type: 'number', step: '0.1', unit: 'm³', metric: true }
+        ]
+      },
+      {
+        id: 'caSieve', title: '2. Coarse Aggregate Sieve (20mm & 12.5mm)', sheetName: '2_CA_Sieve', section: 'sieve',
+        isCode: 'IS 383', chartType: 'line',
+        fields: [
+          { key: 'size', label: 'Aggregate Size', type: 'select', options: ['20 mm', '12.5 mm'] },
+          { key: 'sieve40', label: '40 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'sieve20', label: '20 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'sieve12_5', label: '12.5 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'sieve10', label: '10 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'sieve4_75', label: '4.75 mm (% Passing)', type: 'number', step: '0.1', unit: '%' }
+        ]
+      },
+      {
+        id: 'faSieve', title: '3. Fine Aggregate / C Sand Sieve', sheetName: '3_FA_CSand_Sieve', section: 'sieve',
+        isCode: 'IS 383', chartType: 'line',
+        fields: [
+          { key: 'zone', label: 'Grading Zone', type: 'select', options: ['Zone II', 'Zone I', 'Zone III', 'Zone IV'] },
+          { key: 's10', label: '10 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's4_75', label: '4.75 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's2_36', label: '2.36 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's1_18', label: '1.18 mm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's600', label: '600 µm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's300', label: '300 µm (% Passing)', type: 'number', step: '0.1', unit: '%' },
+          { key: 's150', label: '150 µm (% Passing)', type: 'number', step: '0.1', unit: '%' }
+        ]
+      },
+      {
+        id: 'flakinessElongation', title: '4. Flakiness & Elongation Index', sheetName: '4_Flakiness_Elongation', section: 'aggregates',
+        isCode: 'IS 2386 Pt-1 (Max 35% Combined)', chartType: 'bar',
+        fields: [
+          { key: 'source', label: 'Quarry / Source', type: 'text', labelField: true },
+          { key: 'flakiness', label: 'Flakiness Index (%)', type: 'number', step: '0.1', unit: '%', metric: true },
+          { key: 'elongation', label: 'Elongation Index (%)', type: 'number', step: '0.1', unit: '%', metric: true }
+        ]
+      },
+      {
+        id: 'impactValue', title: '5. Aggregate Impact Value (AIV)', sheetName: '5_Impact_Value', section: 'aggregates',
+        isCode: 'IS 2386 Pt-4 (Max 30%)', chartType: 'bar',
+        fields: [
+          { key: 'size', label: 'Aggregate Size', type: 'select', options: ['20 mm', '12.5 mm'], labelField: true },
+          { key: 'aiv', label: 'Impact Value (%)', type: 'number', step: '0.1', unit: '%', metric: true }
+        ]
+      },
+      {
+        id: 'caBulkDensity', title: '6. CA Bulk Density', sheetName: '6_CA_Bulk_Density', section: 'aggregates',
+        isCode: 'IS 2386 Pt-3', chartType: 'bar',
+        fields: [
+          { key: 'size', label: 'Aggregate Size', type: 'select', options: ['20 mm', '12.5 mm'], labelField: true },
+          { key: 'loose', label: 'Loose Density (kg/m³)', type: 'number', step: '1', unit: 'kg/m³', metric: true },
+          { key: 'rodded', label: 'Rodded Density (kg/m³)', type: 'number', step: '1', unit: 'kg/m³', metric: true }
+        ]
+      },
+      {
+        id: 'faBulkDensity', title: '7. FA Bulk Density', sheetName: '7_FA_Bulk_Density', section: 'aggregates',
+        isCode: 'IS 2386 Pt-3', chartType: 'bar',
+        fields: [
+          { key: 'material', label: 'Fine Material', type: 'select', options: ['CSS', 'M-Sand', 'River Sand'], labelField: true },
+          { key: 'loose', label: 'Loose Density (kg/m³)', type: 'number', step: '1', unit: 'kg/m³', metric: true },
+          { key: 'rodded', label: 'Rodded Density (kg/m³)', type: 'number', step: '1', unit: 'kg/m³', metric: true }
+        ]
+      },
+      {
+        id: 'mic75Test', title: '8. 75-Micron Fines Test', sheetName: '8_75Micron_Fines', section: 'aggregates',
+        isCode: 'IS 2386 Pt-1 (IS Max Limit 15%)', chartType: 'line', limitLine: 15,
+        fields: [
+          { key: 'batch', label: 'Batch / Sample ID', type: 'text', labelField: true },
+          { key: 'value', label: '75-Micron Passing (%)', type: 'number', step: '0.1', unit: '%', metric: true }
+        ]
+      },
+      {
+        id: 'specificGravity', title: '9. Specific Gravity', sheetName: '9_Specific_Gravity', section: 'aggregates',
+        isCode: 'IS 2386 Pt-3', chartType: 'bar',
+        fields: [
+          { key: 'material', label: 'Material', type: 'select', options: ['20 mm', '12.5 mm', 'CSS'], labelField: true },
+          { key: 'value', label: 'Specific Gravity', type: 'number', step: '0.01', unit: '', metric: true }
+        ]
+      },
+      {
+        id: 'waterAbsorption', title: '10. Water Absorption', sheetName: '10_Water_Absorption', section: 'aggregates',
+        isCode: 'IS 2386 Pt-3 (Max 2%)', chartType: 'bar',
+        fields: [
+          { key: 'material', label: 'Material', type: 'select', options: ['20 mm', '12.5 mm', 'CSS'], labelField: true },
+          { key: 'value', label: 'Water Absorption (%)', type: 'number', step: '0.05', unit: '%', metric: true }
+        ]
+      },
+      {
+        id: 'cementTests', title: '11. Cement Physical & Strength Tests', sheetName: '11_Cement_Tests', section: 'binders',
+        isCode: 'IS 4031 (3D / 7D / 28D MPa)', chartType: 'bar',
+        fields: [
+          { key: 'brand', label: 'Cement Brand / Grade', type: 'text', labelField: true },
+          { key: 'consistency', label: 'Consistency (%)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'ist', label: 'Initial Setting Time (min)', type: 'number', step: '1', unit: 'min' },
+          { key: 'fst', label: 'Final Setting Time (min)', type: 'number', step: '1', unit: 'min' },
+          { key: 'mic90', label: '90µm Residue (%)', type: 'number', step: '0.1', unit: '%' },
+          { key: 'str3d', label: '3D Strength (MPa)', type: 'number', step: '0.1', unit: 'MPa', metric: true },
+          { key: 'str7d', label: '7D Strength (MPa)', type: 'number', step: '0.1', unit: 'MPa', metric: true },
+          { key: 'str28d', label: '28D Strength (MPa)', type: 'number', step: '0.1', unit: 'MPa', metric: true }
+        ]
+      },
+      {
+        id: 'ggbsFlyash', title: '12. GGBS & Fly-Ash Tests', sheetName: '12_GGBS_FlyAsh', section: 'binders',
+        isCode: 'IS 16714 / IS 3812', chartType: 'bar',
+        fields: [
+          { key: 'material', label: 'SCM Material / Source', type: 'select', options: ['GGBS', 'Fly-Ash (Class F)', 'Silica Fume'], labelField: true },
+          { key: 'mic45', label: '45µm Retention (%)', type: 'number', step: '0.1', unit: '%', metric: true },
+          { key: 'blaine', label: 'Blaine Fineness (m²/kg)', type: 'number', step: '1', unit: 'm²/kg', metric: true }
+        ]
+      },
+      {
+        id: 'waterTests', title: '13. Water Quality Tests', sheetName: '13_Water_Tests', section: 'binders',
+        isCode: 'IS 456:2000', chartType: 'bar',
+        fields: [
+          { key: 'source', label: 'Water Source', type: 'text', labelField: true },
+          { key: 'ph', label: 'pH Value', type: 'number', step: '0.1', unit: '' },
+          { key: 'chlorides', label: 'Chlorides (mg/L)', type: 'number', step: '1', unit: 'mg/L', metric: true },
+          { key: 'sulphates', label: 'Sulphates (mg/L)', type: 'number', step: '1', unit: 'mg/L', metric: true },
+          { key: 'tds', label: 'TDS (mg/L)', type: 'number', step: '1', unit: 'mg/L', metric: true },
+          { key: 'suspended', label: 'Suspended Solids (mg/L)', type: 'number', step: '1', unit: 'mg/L' },
+          { key: 'status', label: 'Compliance Status', type: 'select', options: ['Compliant', 'Non-Compliant'] }
+        ]
+      },
+      {
+        id: 'trials', title: '14. Concrete Mix Trials', sheetName: '14_Mix_Trials', section: 'operations',
+        isCode: 'IS 10262', chartType: 'stackedBar',
+        fields: [
+          { key: 'grade', label: 'Concrete Grade (e.g. M30)', type: 'text', labelField: true },
+          { key: 'labTrials', label: 'Lab Trials', type: 'number', step: '1', unit: '', metric: true },
+          { key: 'customerTrials', label: 'Customer Trials', type: 'number', step: '1', unit: '', metric: true },
+          { key: 'ctTrials', label: 'CT Trials', type: 'number', step: '1', unit: '', metric: true }
+        ]
+      },
+      {
+        id: 'technicians', title: '15. Technician Activity Log', sheetName: '15_Technicians', section: 'operations',
+        isCode: 'QA Productivity', chartType: 'stackedBar',
+        fields: [
+          { key: 'name', label: 'Technician Name', type: 'text', labelField: true },
+          { key: 'role', label: 'Role', type: 'select', options: ['QC Engineer', 'Lab Technician', 'Site Technician', 'Plant Supervisor'] },
+          { key: 'strengthTests', label: 'Strength Tests', type: 'number', step: '1', unit: '', metric: true },
+          { key: 'slumpPhysical', label: 'Slump / Physical', type: 'number', step: '1', unit: '', metric: true },
+          { key: 'visualTests', label: 'Visual / Load Checks', type: 'number', step: '1', unit: '', metric: true }
+        ]
+      },
+      {
+        id: 'rejections', title: '16. Concrete Rejections', sheetName: '16_Rejections', section: 'operations',
+        isCode: 'Quality Loss (m³)', chartType: 'pie',
+        fields: [
+          { key: 'category', label: 'Rejection Category', type: 'select', options: ['Slump Loss', 'High Temperature', 'Delayed Transit', 'Pump Breakdown', 'Customer Refusal', 'Batching Error', 'Other'], labelField: true },
+          { key: 'qty', label: 'Rejected Qty (m³)', type: 'number', step: '0.25', unit: 'm³', metric: true },
+          { key: 'remarks', label: 'Remarks / Root Cause', type: 'text' }
+        ]
+      },
+      {
+        id: 'wastages', title: '17. Concrete Wastages', sheetName: '17_Wastages', section: 'operations',
+        isCode: 'Process Loss (m³)', chartType: 'pie',
+        fields: [
+          { key: 'category', label: 'Wastage Category', type: 'select', options: ['Leftover Return', 'Spillage / Washout', 'Trial Waste', 'Pipeline Slurry', 'Mixer Build-up', 'Other'], labelField: true },
+          { key: 'qty', label: 'Wastage Qty (m³)', type: 'number', step: '0.25', unit: 'm³', metric: true },
+          { key: 'remarks', label: 'Remarks', type: 'text' }
+        ]
+      },
+      {
+        id: 'complaints', title: '18. Customer Complaints & CAPA', sheetName: '18_Complaints', section: 'operations',
+        isCode: 'ISO 9001 CAPA', chartType: 'pieCount',
+        fields: [
+          { key: 'customer', label: 'Customer / Project Name', type: 'text' },
+          { key: 'issue', label: 'Issue Reported', type: 'text' },
+          { key: 'rootCause', label: 'Root Cause', type: 'text' },
+          { key: 'capa', label: 'Corrective Action (CAPA)', type: 'text' },
+          { key: 'status', label: 'Status', type: 'select', options: ['Open', 'In Progress', 'Closed'], labelField: true }
+        ]
+      },
+      {
+        id: 'admixtures', title: '19. Chemical Admixtures Tests', sheetName: '19_Admixtures', section: 'binders',
+        isCode: 'IS 9103', chartType: 'bar',
+        fields: [
+          { key: 'brand', label: 'Admixture Brand', type: 'text', labelField: true },
+          { key: 'type', label: 'Type (PCE / SNF)', type: 'select', options: ['PCE', 'SNF', 'Retarder', 'VMA'] },
+          { key: 'relDensity', label: 'Relative Density', type: 'number', step: '0.001', unit: '', metric: true },
+          { key: 'ph', label: 'pH Value', type: 'number', step: '0.1', unit: '', metric: true },
+          { key: 'dryMaterial', label: 'Dry Material (%)', type: 'number', step: '0.1', unit: '%', metric: true },
+          { key: 'chloride', label: 'Chloride (%)', type: 'number', step: '0.01', unit: '%' },
+          { key: 'dosage', label: 'Dosage (%)', type: 'number', step: '0.05', unit: '%' }
+        ]
+      },
+      {
+        id: 'rawMaterialsWeighted', title: '20. Raw Materials Weighted Average', sheetName: '20_Raw_Materials_Weighted', section: 'binders',
+        isCode: 'Consumption Weighted', chartType: 'bar',
+        fields: [
+          { key: 'material', label: 'Raw Material', type: 'text', labelField: true },
+          { key: 'consumedMT', label: 'Consumed Qty (MT)', type: 'number', step: '0.1', unit: 'MT', metric: true },
+          { key: 'testMetric', label: 'Test Parameter', type: 'text' },
+          { key: 'avgVal', label: 'Weighted Avg Value', type: 'number', step: '0.01', unit: '', metric: true },
+          { key: 'unit', label: 'Unit', type: 'text' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & FIREBASE SETUP
+    // =========================================================================
+    let app = null, db = null, auth = null;
+    let firebaseUser = null;
+    let isCloudMode = false;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'concrete-oem-qc-app';
+
+    let currentUser = null; // { email, name, role, plant }
+    let allEntries = [];
+    let userAccessList = [];
+    let customFormats = [];
+    let customLogoDataUrl = null;
+    let activeSieveTab = 'all';
+
+    let localFileHandle = null;
+    const chartInstances = {};
+    let confirmCallback = null;
+
+    // Helper: Get all formats (20 standard + any Super Admin custom formats)
+    function getAllFormats() {
+      return [...STANDARD_FORMATS, ...customFormats];
+    }
+
+    function getFormatById(id) {
+      return getAllFormats().find(f => f.id === id);
+    }
+
+    // =========================================================================
+    // 3. CONCRETE OEM VECTOR LOGO SVG & BRANDING
+    // =========================================================================
+    function getDefaultLogoSVG(size = 'md') {
+      const h = size === 'lg' ? 110 : 44;
+      const showBadges = size === 'lg';
+      return `
+        <svg viewBox="0 0 220 ${showBadges ? 215 : 155}" height="${h}" xmlns="http://www.w3.org/2000/svg" class="select-none">
+          <!-- Outer Segmented Dark Slate Pentagon -->
+          <g fill="#2D3748">
+            <polygon points="105,12 105,27 52,65 39,58" />
+            <polygon points="115,12 181,58 168,65 115,27" />
+            <polygon points="184,68 162,137 148,130 169,72" />
+            <polygon points="154,145 66,145 73,132 147,132" />
+            <polygon points="58,137 36,68 51,72 72,130" />
+          </g>
+          <!-- Solid Deep Teal Inner Pentagon (#155E75) -->
+          <polygon points="110,41 157,75 139,124 81,124 63,75" fill="#155E75" />
+          ${showBadges ? `
+            <text x="110" y="168" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="18" fill="#1E293B">Concrete OEM</text>
+            <!-- Small ISO / RMC / QCI Badges -->
+            <g transform="translate(58, 178)">
+              <circle cx="18" cy="16" r="14" fill="#1D4ED8" stroke="#93C5FD" stroke-width="2" />
+              <text x="18" y="20" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="8" fill="#FFFFFF">ISO</text>
+
+              <circle cx="52" cy="16" r="14" fill="#DC2626" stroke="#FDE047" stroke-width="2" />
+              <text x="52" y="20" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="7.5" fill="#FEF08A">RMC</text>
+
+              <circle cx="86" cy="16" r="13" fill="none" stroke="#0284C7" stroke-width="4" />
+              <polygon points="86,10 93,23 79,23" fill="#0F172A" />
+              <text x="86" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-weight="700" font-size="6.5" fill="#334155">QCI</text>
+            </g>
+          ` : ''}
+        </svg>
+      `;
+    }
+
+    function renderBrandLogos() {
+      const loginContainer = document.getElementById('login-logo-container');
+      const headerContainer = document.getElementById('header-logo-container');
+      if (customLogoDataUrl) {
+        loginContainer.innerHTML = `<img src="${customLogoDataUrl}" alt="Concrete OEM Logo" class="h-24 w-auto object-contain mx-auto rounded-lg" />`;
+        headerContainer.innerHTML = `<img src="${customLogoDataUrl}" alt="Concrete OEM Logo" class="h-10 w-auto object-contain rounded-lg" />`;
+      } else {
+        loginContainer.innerHTML = getDefaultLogoSVG('lg');
+        headerContainer.innerHTML = getDefaultLogoSVG('sm');
+      }
+    }
+
+    // =========================================================================
+    // 4. FIREBASE INITIALIZATION & REAL-TIME LISTENERS
+    // =========================================================================
+    async function initFirebaseAndListeners() {
+      const statusEl = document.getElementById('login-cloud-status');
+      const liveBadge = document.getElementById('cloud-live-badge');
+
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+
+          app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          // RULE 3: Authenticate FIRST (custom token priority, fallback to anonymous)
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            firebaseUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            firebaseUser = cred.user;
+          }
+
+          isCloudMode = true;
+          document.getElementById('footer-uid').textContent = firebaseUser.uid;
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Cloud Database Connected`;
+          liveBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Cloud Synced`;
+
+          attachFirestoreListeners();
+        } else {
+          throw new Error('Standalone mode');
+        }
+      } catch (err) {
+        console.warn('Running in standalone local session mode:', err.message);
+        isCloudMode = false;
+        firebaseUser = { uid: 'local-' + Math.random().toString(36).slice(2, 10) };
+        document.getElementById('footer-uid').textContent = firebaseUser.uid;
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500"></span> Local Session Mode (File Sync Active)`;
+        liveBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> Local Mode`;
+        ensureDefaultAdminInMemory();
+      }
+    }
+
+    function ensureDefaultAdminInMemory() {
+      if (!userAccessList.some(u => u.email.toLowerCase() === DEFAULT_SUPER_ADMIN)) {
+        userAccessList.push({
+          id: 'default-super-admin',
+          email: DEFAULT_SUPER_ADMIN,
+          name: 'Haridass Krishnan (Super Admin)',
+          role: 'Super Admin',
+          plant: 'All',
+          active: true
+        });
+      }
+    }
+
+    function attachFirestoreListeners() {
+      if (!firebaseUser || !db) return;
+
+      // RULE 1 & RULE 2: Strict public artifact path, simple collection() queries, error callbacks required
+      const entriesCol = collection(db, 'artifacts', appId, 'public', 'data', 'qc_entries');
+      onSnapshot(entriesCol, (snap) => {
+        allEntries = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        allEntries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (currentUser) renderDashboard();
+      }, (err) => {
+        console.error('qc_entries listener error:', err);
+        showToast('Cloud sync warning for entries: ' + err.message, 'error');
+      });
+
+      const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'qc_user_access');
+      onSnapshot(usersCol, (snap) => {
+        userAccessList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        ensureDefaultAdminInMemory();
+        renderTeamUsersTable();
+      }, (err) => {
+        console.error('qc_user_access listener error:', err);
+      });
+
+      const formatsCol = collection(db, 'artifacts', appId, 'public', 'data', 'qc_custom_formats');
+      onSnapshot(formatsCol, (snap) => {
+        customFormats = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        populateFormatDropdowns();
+        if (currentUser) renderDashboard();
+      }, (err) => {
+        console.error('qc_custom_formats listener error:', err);
+      });
+
+      const brandingDoc = doc(db, 'artifacts', appId, 'public', 'data', 'qc_app_settings', 'branding');
+      onSnapshot(brandingDoc, (snap) => {
+        customLogoDataUrl = snap.exists() ? (snap.data().logoDataUrl || null) : null;
+        renderBrandLogos();
+      }, (err) => {
+        console.error('branding listener error:', err);
+      });
+    }
+
+    // =========================================================================
+    // 5. AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
+    // =========================================================================
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      attemptEmailLogin(email);
+    });
+
+    document.getElementById('quick-superadmin-btn').addEventListener('click', () => {
+      document.getElementById('login-email').value = DEFAULT_SUPER_ADMIN;
+      attemptEmailLogin(DEFAULT_SUPER_ADMIN);
+    });
+
+    function attemptEmailLogin(email) {
+      const errBox = document.getElementById('login-error');
+      errBox.classList.add('hidden');
+      ensureDefaultAdminInMemory();
+
+      const matched = userAccessList.find(u => u.email.toLowerCase() === email && u.active !== false);
+      if (!matched) {
+        errBox.textContent = `Access denied: "${email}" is not authorized yet. Please ask the Super Admin (${DEFAULT_SUPER_ADMIN}) to grant access under Team & Share.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      currentUser = { ...matched };
+      enterDashboard();
+    }
+
+    function enterDashboard() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      document.getElementById('user-display-email').textContent = currentUser.email;
+      document.getElementById('user-display-role').textContent =
+        currentUser.role === 'Super Admin' ? 'Super Admin • All 5 Plants' : `Plant Engineer • ${currentUser.plant}`;
+
+      // Configure plant filter & RBAC controls
+      const plantFilter = document.getElementById('filter-plant');
+      const entryPlant = document.getElementById('entry-plant');
+      const addFormatBtn = document.getElementById('btn-add-format');
+      const teamAdminPanel = document.getElementById('team-admin-panel');
+      const brandingPanel = document.getElementById('branding-admin-panel');
+
+      if (currentUser.role === 'Super Admin') {
+        plantFilter.disabled = false;
+        plantFilter.value = 'All';
+        entryPlant.disabled = false;
+        addFormatBtn.classList.remove('hidden');
+        teamAdminPanel.classList.remove('hidden');
+        brandingPanel.classList.remove('hidden');
+      } else {
+        plantFilter.value = currentUser.plant;
+        plantFilter.disabled = true;
+        entryPlant.value = currentUser.plant;
+        entryPlant.disabled = true;
+        addFormatBtn.classList.add('hidden');
+        teamAdminPanel.classList.add('hidden');
+        brandingPanel.classList.add('hidden');
+      }
+
+      populateFormatDropdowns();
+      renderDashboard();
+      showToast(`Welcome, ${currentUser.name || currentUser.email}`, 'success');
+    }
+
+    window.logoutUser = function () {
+      currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-passcode').value = '';
+    };
+
+    // =========================================================================
+    // 6. FILTERING & DASHBOARD RENDERING ORCHESTRATOR
+    // =========================================================================
+    function getFilteredEntries(ignoreMonth = false) {
+      const selectedPlant = currentUser.role === 'Super Admin'
+        ? document.getElementById('filter-plant').value
+        : currentUser.plant;
+      const selectedMonth = document.getElementById('filter-month').value;
+
+      return allEntries.filter(entry => {
+        if (selectedPlant !== 'All' && entry.plant !== selectedPlant) return false;
+        if (!ignoreMonth && selectedMonth !== 'All' && entry.month !== selectedMonth) return false;
+        return true;
+      });
+    }
+
+    function populateMonthFilter() {
+      const sel = document.getElementById('filter-month');
+      const prevVal = sel.value || 'All';
+      const monthSet = new Set();
+      allEntries.forEach(e => { if (e.month) monthSet.add(e.month); });
+
+      // Always include current month and Oct/Nov/Dec 2026 options for convenience
+      const now = new Date();
+      monthSet.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+
+      const sortedMonths = Array.from(monthSet).sort().reverse();
+      sel.innerHTML = `<option value="All">All Months</option>` + sortedMonths.map(m => {
+        const label = formatMonthLabel(m);
+        return `<option value="${m}">${label}</option>`;
+      }).join('');
+
+      if (Array.from(sel.options).some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym || !ym.includes('-')) return ym || 'Unknown';
+      const [y, m] = ym.split('-');
+      const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${names[parseInt(m, 10) - 1] || m} ${y}`;
+    }
+
+    window.onFilterChange = function () {
+      renderDashboard();
+    };
+
+    function renderDashboard() {
+      if (!currentUser) return;
+
+      populateMonthFilter();
+      const filtered = getFilteredEntries(false);
+      const filteredAllMonths = getFilteredEntries(true);
+
+      // Update Scope Subtitles & Empty State
+      const plantVal = document.getElementById('filter-plant').value;
+      const monthVal = document.getElementById('filter-month').value;
+      const scopeText = `${plantVal === 'All' ? 'All 5 Plants' : plantVal + ' Plant'} • ${monthVal === 'All' ? 'All Months' : formatMonthLabel(monthVal)}`;
+      document.getElementById('active-scope-subtitle').textContent = `Showing analysis report for ${scopeText}`;
+      document.getElementById('print-filter-summary').textContent = `Scope: ${scopeText}`;
+      document.getElementById('print-timestamp').textContent = `Generated: ${new Date().toLocaleString()}`;
+      document.getElementById('footer-record-count').textContent = `${filtered.length} filtered / ${allEntries.length} total entries`;
+
+      // Empty state & Sample badge
+      document.getElementById('empty-state-banner').classList.toggle('hidden', allEntries.length > 0);
+      const hasSample = allEntries.some(e => e.isSample);
+      document.getElementById('sample-data-badge').classList.toggle('hidden', !hasSample);
+
+      // 1. Render Top KPIs
+      renderKPIs(filtered);
+
+      // 2. Render Location-wise Chart + Pie + Table
+      renderLocationAnalysis(filtered);
+
+      // 3. Render Month-wise Analysis Chart + Table (uses plant-filtered across all months)
+      renderMonthWiseAnalysis(filteredAllMonths);
+
+      // 4. Render Dedicated Aggregate Sieve Analysis (20mm, 12.5mm, C Sand)
+      renderSieveDashboard(filtered);
+
+      // 5. Render All Remaining Standard Test Modules by Section
+      renderSectionModules('aggregates', 'grid-aggregates', filtered);
+      renderSectionModules('binders', 'grid-binders', filtered);
+      renderSectionModules('operations', 'grid-operations', filtered);
+
+      // 6. Render Custom Test Formats Section
+      renderCustomSection(filtered);
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 7. CHART HELPER (Safely Destroys Previous Instance)
+    // =========================================================================
+    function createOrUpdateChart(canvasId, config) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (chartInstances[canvasId]) {
+        chartInstances[canvasId].destroy();
+      }
+      chartInstances[canvasId] = new Chart(canvas.getContext('2d'), config);
+    }
+
+    // =========================================================================
+    // 8. TOP KPI CARDS
+    // =========================================================================
+    function renderKPIs(entries) {
+      const prodEntries = entries.filter(e => e.testType === 'production');
+      const rejEntries = entries.filter(e => e.testType === 'rejections');
+      const wasteEntries = entries.filter(e => e.testType === 'wastages');
+
+      const totalVol = prodEntries.reduce((s, e) => s + (Number(e.data?.totalProd) || 0), 0);
+      const targetVol = prodEntries.reduce((s, e) => s + (Number(e.data?.targetProd) || 0), 0);
+      const totalRej = rejEntries.reduce((s, e) => s + (Number(e.data?.qty) || 0), 0);
+      const totalWaste = wasteEntries.reduce((s, e) => s + (Number(e.data?.qty) || 0), 0);
+
+      const achPct = targetVol > 0 ? (totalVol / targetVol) * 100 : 0;
+      const rejPct = totalVol > 0 ? (totalRej / totalVol) * 100 : 0;
+      const wastePct = totalVol > 0 ? (totalWaste / totalVol) * 100 : 0;
+
+      const uniqueFormats = new Set(entries.map(e => e.testType)).size;
+
+      document.getElementById('kpi-total-vol').textContent = totalVol.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+      document.getElementById('kpi-target-vol').textContent = `${targetVol.toLocaleString('en-IN', { maximumFractionDigits: 1 })} m³`;
+      const achPill = document.getElementById('kpi-achievement-pill');
+      achPill.textContent = `${achPct.toFixed(1)}% Achieved`;
+      achPill.className = `px-2 py-0.5 rounded-full font-semibold ${achPct >= 90 ? 'bg-emerald-50 text-emerald-700' : achPct >= 70 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`;
+
+      document.getElementById('kpi-total-rej').textContent = totalRej.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('kpi-rej-pct').textContent = `${rejPct.toFixed(2)}% of Volume`;
+
+      document.getElementById('kpi-total-waste').textContent = totalWaste.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      document.getElementById('kpi-waste-pct').textContent = `${wastePct.toFixed(2)}% of Volume`;
+
+      document.getElementById('kpi-total-tests').textContent = entries.length.toLocaleString('en-IN');
+      document.getElementById('kpi-active-formats').textContent = `${uniqueFormats} / ${getAllFormats().length}`;
+    }
+
+    // =========================================================================
+    // 9. LOCATION-WISE ANALYSIS (BAR + PIE + DATA TABLE)
+    // =========================================================================
+    function renderLocationAnalysis(entries) {
+      const visiblePlants = currentUser.role === 'Super Admin' ? PLANTS : [currentUser.plant];
+      const stats = visiblePlants.map(plant => {
+        const pEntries = entries.filter(e => e.plant === plant);
+        const vol = pEntries.filter(e => e.testType === 'production').reduce((s, e) => s + (Number(e.data?.totalProd) || 0), 0);
+        const target = pEntries.filter(e => e.testType === 'production').reduce((s, e) => s + (Number(e.data?.targetProd) || 0), 0);
+        const rej = pEntries.filter(e => e.testType === 'rejections').reduce((s, e) => s + (Number(e.data?.qty) || 0), 0);
+        const waste = pEntries.filter(e => e.testType === 'wastages').reduce((s, e) => s + (Number(e.data?.qty) || 0), 0);
+        return {
+          plant, vol, target, rej, waste,
+          ach: target > 0 ? (vol / target) * 100 : 0,
+          rejPct: vol > 0 ? (rej / vol) * 100 : 0,
+          wastePct: vol > 0 ? (waste / vol) * 100 : 0,
+          count: pEntries.length
+        };
+      });
+
+      // Grouped Bar Chart (Production & Target on Y, Rejection & Wastage on Y1 for clarity)
+      createOrUpdateChart('chart-location-bar', {
+        type: 'bar',
+        data: {
+          labels: stats.map(s => s.plant),
+          datasets: [
+            { label: 'Target Vol (m³)', data: stats.map(s => s.target), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
+            { label: 'Actual Vol (m³)', data: stats.map(s => s.vol), backgroundColor: CHART_COLORS.teal, borderRadius: 6, yAxisID: 'y' },
+            { label: 'Rejection (m³)', data: stats.map(s => s.rej), backgroundColor: CHART_COLORS.rose, borderRadius: 6, yAxisID: 'y1' },
+            { label: 'Wastage (m³)', data: stats.map(s => s.waste), backgroundColor: CHART_COLORS.amber, borderRadius: 6, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Production (m³)', font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+            y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'Rej / Waste (m³)', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+
+      // Doughnut/Pie Chart of Plant Volume Share
+      createOrUpdateChart('chart-location-pie', {
+        type: 'doughnut',
+        data: {
+          labels: stats.map(s => s.plant),
+          datasets: [{
+            data: stats.map(s => s.vol),
+            backgroundColor: CHART_COLORS.palette,
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          cutout: '58%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Data Table
+      const tbody = document.getElementById('table-location-summary');
+      const totVol = stats.reduce((a, b) => a + b.vol, 0);
+      const totTarget = stats.reduce((a, b) => a + b.target, 0);
+      const totRej = stats.reduce((a, b) => a + b.rej, 0);
+      const totWaste = stats.reduce((a, b) => a + b.waste, 0);
+      const totCount = stats.reduce((a, b) => a + b.count, 0);
+
+      tbody.innerHTML = stats.map(s => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="px-3.5 py-2.5 font-semibold text-slate-800">${s.plant}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-600">${s.target.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold text-brand-700">${s.vol.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.ach >= 90 ? 'bg-emerald-50 text-emerald-700' : s.ach > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'}">${s.ach.toFixed(1)}%</span>
+          </td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-rose-600">${s.rej.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-600">${s.rejPct.toFixed(2)}%</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-amber-600">${s.waste.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-600">${s.wastePct.toFixed(2)}%</td>
+          <td class="px-3.5 py-2.5 text-right font-medium text-slate-700">${s.count}</td>
+        </tr>
+      `).join('') + `
+        <tr class="bg-slate-50 font-bold text-slate-900 border-t border-slate-200">
+          <td class="px-3.5 py-2.5">Total / Consolidated</td>
+          <td class="px-3.5 py-2.5 text-right">${totTarget.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right text-brand-700">${totVol.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right">${totTarget > 0 ? ((totVol / totTarget) * 100).toFixed(1) : '0.0'}%</td>
+          <td class="px-3.5 py-2.5 text-right text-rose-600">${totRej.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right">${totVol > 0 ? ((totRej / totVol) * 100).toFixed(2) : '0.00'}%</td>
+          <td class="px-3.5 py-2.5 text-right text-amber-600">${totWaste.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right">${totVol > 0 ? ((totWaste / totVol) * 100).toFixed(2) : '0.00'}%</td>
+          <td class="px-3.5 py-2.5 text-right">${totCount}</td>
+        </tr>
+      `;
+    }
+
+    // =========================================================================
+    // 10. MONTH-WISE ANALYSIS (COMBO BAR/LINE CHART + BREAKDOWN TABLE)
+    // =========================================================================
+    function renderMonthWiseAnalysis(entries) {
+      const monthMap = {};
+      entries.forEach(e => {
+        const m = e.month || (e.date ? e.date.slice(0, 7) : 'Unknown');
+        if (!monthMap[m]) {
+          monthMap[m] = { month: m, vol: 0, target: 0, rej: 0, waste: 0, str28Sum: 0, str28Cnt: 0, count: 0 };
+        }
+        const rec = monthMap[m];
+        rec.count++;
+        if (e.testType === 'production') {
+          rec.vol += Number(e.data?.totalProd) || 0;
+          rec.target += Number(e.data?.targetProd) || 0;
+        } else if (e.testType === 'rejections') {
+          rec.rej += Number(e.data?.qty) || 0;
+        } else if (e.testType === 'wastages') {
+          rec.waste += Number(e.data?.qty) || 0;
+        } else if (e.testType === 'cementTests' && Number(e.data?.str28d) > 0) {
+          rec.str28Sum += Number(e.data.str28d);
+          rec.str28Cnt++;
+        }
+      });
+
+      const rows = Object.values(monthMap).sort((a, b) => a.month.localeCompare(b.month));
+      const labels = rows.map(r => formatMonthLabel(r.month));
+
+      createOrUpdateChart('chart-monthly-trend', {
+        type: 'bar',
+        data: {
+          labels: labels.length ? labels : ['No Data Yet'],
+          datasets: [
+            { type: 'bar', label: 'Production Volume (m³)', data: rows.map(r => r.vol), backgroundColor: 'rgba(15, 76, 92, 0.85)', borderRadius: 6, yAxisID: 'y' },
+            { type: 'line', label: 'Rejection Qty (m³)', data: rows.map(r => r.rej), borderColor: CHART_COLORS.rose, backgroundColor: CHART_COLORS.rose, tension: 0.3, yAxisID: 'y1' },
+            { type: 'line', label: 'Wastage Qty (m³)', data: rows.map(r => r.waste), borderColor: CHART_COLORS.amber, backgroundColor: CHART_COLORS.amber, tension: 0.3, yAxisID: 'y1' },
+            { type: 'line', label: 'Avg 28D Cement (MPa)', data: rows.map(r => r.str28Cnt ? +(r.str28Sum / r.str28Cnt).toFixed(1) : null), borderColor: CHART_COLORS.emerald, backgroundColor: CHART_COLORS.emerald, borderDash: [5, 4], tension: 0.3, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Production (m³)', font: { size: 10 } }, grid: { color: '#f1f5f9' } },
+            y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'Rej / Waste (m³) & MPa', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+
+      const tbody = document.getElementById('table-monthly-summary');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">No monthly data logged yet. Click "+ Daily Entry" to begin.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3.5 py-2.5 font-semibold text-slate-800">${formatMonthLabel(r.month)}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-600">${r.target.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right font-bold text-brand-700">${r.vol.toFixed(1)}</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-rose-600">${r.rej.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-amber-600">${r.waste.toFixed(2)}</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold text-emerald-700">${r.str28Cnt ? (r.str28Sum / r.str28Cnt).toFixed(1) + ' MPa' : '—'}</td>
+          <td class="px-3.5 py-2.5 text-right text-slate-700">${r.count}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 11. DEDICATED AGGREGATE SIEVE ANALYSIS (20mm, 12.5mm, C Sand — IS 383)
+    // =========================================================================
+    window.setSieveTab = function (tab) {
+      activeSieveTab = tab;
+      document.querySelectorAll('.sieve-tab-btn').forEach(btn => {
+        btn.className = 'sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white';
+      });
+      const activeBtn = document.getElementById(`sieve-tab-${tab}`);
+      if (activeBtn) {
+        activeBtn.className = 'sieve-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-brand-700 shadow-xs';
+      }
+
+      const grid = document.getElementById('sieve-cards-grid');
+      const cards = {
+        '20mm': document.getElementById('sieve-card-20mm'),
+        '12_5mm': document.getElementById('sieve-card-12_5mm'),
+        'csand': document.getElementById('sieve-card-csand')
+      };
+      if (tab === 'all') {
+        grid.className = 'grid grid-cols-1 xl:grid-cols-3 gap-5';
+        Object.values(cards).forEach(c => c.classList.remove('hidden'));
+      } else {
+        grid.className = 'grid grid-cols-1 gap-5';
+        Object.entries(cards).forEach(([k, c]) => c.classList.toggle('hidden', k !== tab));
+      }
+    };
+
+    function checkIS383Compliance(values, lower, upper) {
+      for (let i = 0; i < lower.length; i++) {
+        const v = Number(values[i]);
+        if (isNaN(v)) continue;
+        if (v < lower[i] || v > upper[i]) return false;
+      }
+      return true;
+    }
+
+    function renderSieveDashboard(entries) {
+      // 1 & 2: 20 mm and 12.5 mm Coarse Aggregate
+      [
+        { size: '20 mm', canvas: 'chart-sieve-20mm', table: 'table-sieve-20mm', color: CHART_COLORS.teal },
+        { size: '12.5 mm', canvas: 'chart-sieve-12_5mm', table: 'table-sieve-12_5mm', color: CHART_COLORS.cyan }
+      ].forEach(cfg => {
+        const rows = entries.filter(e => e.testType === 'caSieve' && e.data?.size === cfg.size);
+        const spec = IS383_LIMITS[cfg.size];
+        const avgVals = spec.keys.map(k => {
+          const valid = rows.map(r => Number(r.data?.[k])).filter(v => !isNaN(v));
+          return valid.length ? +(valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1) : null;
+        });
+
+        createOrUpdateChart(cfg.canvas, {
+          type: 'line',
+          data: {
+            labels: spec.labels,
+            datasets: [
+              { label: 'IS 383 Upper', data: spec.upper, borderColor: '#94A3B8', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false },
+              { label: 'IS 383 Lower', data: spec.lower, borderColor: '#94A3B8', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: '-1', backgroundColor: 'rgba(148, 163, 184, 0.12)' },
+              { label: `Actual Avg (${cfg.size})`, data: avgVals, borderColor: cfg.color, backgroundColor: cfg.color, borderWidth: 2.5, pointRadius: 4, tension: 0.25 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+            scales: { y: { min: 0, max: 105, title: { display: true, text: '% Passing', font: { size: 10 } } } }
+          }
+        });
+
+        const tbody = document.getElementById(cfg.table);
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="8" class="px-3 py-5 text-center text-slate-400">No ${cfg.size} sieve tests logged yet.</td></tr>`;
+        } else {
+          tbody.innerHTML = rows.slice(0, 10).map(r => {
+            const vals = spec.keys.map(k => r.data?.[k] ?? '—');
+            const pass = checkIS383Compliance(vals, spec.lower, spec.upper);
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="px-2 py-2"><div class="font-semibold text-slate-800">${r.date}</div><div class="text-[10px] text-slate-500">${r.plant}</div></td>
+                <td class="px-1.5 py-2 text-right">${vals[0]}</td>
+                <td class="px-1.5 py-2 text-right">${vals[1]}</td>
+                <td class="px-1.5 py-2 text-right">${vals[2]}</td>
+                <td class="px-1.5 py-2 text-right">${vals[3]}</td>
+                <td class="px-1.5 py-2 text-right">${vals[4]}</td>
+                <td class="px-2 py-2 text-center">
+                  <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${pass ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${pass ? 'PASS' : 'FAIL'}</span>
+                </td>
+                <td class="px-2 py-2 text-right whitespace-nowrap no-print">
+                  <button onclick="openEditEntry('${r.id}')" class="text-slate-400 hover:text-brand-600 p-0.5" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                  <button onclick="confirmDeleteEntry('${r.id}')" class="text-slate-400 hover:text-rose-600 p-0.5" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      });
+
+      // 3: C Sand (Fine Aggregate)
+      const faRows = entries.filter(e => e.testType === 'faSieve');
+      const dominantZone = faRows.length && faRows[0].data?.zone ? faRows[0].data.zone : 'Zone II';
+      document.getElementById('csand-zone-badge').textContent = `IS 383 — ${dominantZone} Limits`;
+
+      const faSpec = IS383_LIMITS.csand;
+      const zoneSpec = faSpec.zones[dominantZone] || faSpec.zones['Zone II'];
+      const faAvg = faSpec.keys.map(k => {
+        const valid = faRows.map(r => Number(r.data?.[k])).filter(v => !isNaN(v));
+        return valid.length ? +(valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1) : null;
+      });
+
+      createOrUpdateChart('chart-sieve-csand', {
+        type: 'line',
+        data: {
+          labels: faSpec.labels,
+          datasets: [
+            { label: `${dominantZone} Upper`, data: zoneSpec.upper, borderColor: '#94A3B8', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false },
+            { label: `${dominantZone} Lower`, data: zoneSpec.lower, borderColor: '#94A3B8', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: '-1', backgroundColor: 'rgba(217, 119, 6, 0.12)' },
+            { label: 'Actual Avg (C Sand)', data: faAvg, borderColor: CHART_COLORS.amber, backgroundColor: CHART_COLORS.amber, borderWidth: 2.5, pointRadius: 4, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: { y: { min: 0, max: 105, title: { display: true, text: '% Passing', font: { size: 10 } } } }
+        }
+      });
+
+      const faTbody = document.getElementById('table-sieve-csand');
+      if (!faRows.length) {
+        faTbody.innerHTML = `<tr><td colspan="10" class="px-3 py-5 text-center text-slate-400">No C Sand sieve tests logged yet.</td></tr>`;
+      } else {
+        faTbody.innerHTML = faRows.slice(0, 10).map(r => {
+          const z = r.data?.zone || 'Zone II';
+          const zSpec = faSpec.zones[z] || faSpec.zones['Zone II'];
+          const vals = faSpec.keys.map(k => r.data?.[k] ?? '—');
+          const pass = checkIS383Compliance(vals, zSpec.lower, zSpec.upper);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-2 py-2"><div class="font-semibold text-slate-800">${r.date}</div><div class="text-[10px] text-slate-500">${r.plant}</div></td>
+              <td class="px-1 py-2 font-medium text-amber-700">${z.replace('Zone ', 'Z')}</td>
+              <td class="px-1 py-2 text-right">${vals[1]}</td>
+              <td class="px-1 py-2 text-right">${vals[2]}</td>
+              <td class="px-1 py-2 text-right">${vals[3]}</td>
+              <td class="px-1 py-2 text-right">${vals[4]}</td>
+              <td class="px-1 py-2 text-right">${vals[5]}</td>
+              <td class="px-1 py-2 text-right">${vals[6]}</td>
+              <td class="px-1.5 py-2 text-center">
+                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${pass ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${pass ? 'PASS' : 'FAIL'}</span>
+              </td>
+              <td class="px-1.5 py-2 text-right whitespace-nowrap no-print">
+                <button onclick="openEditEntry('${r.id}')" class="text-slate-400 hover:text-brand-600 p-0.5" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                <button onclick="confirmDeleteEntry('${r.id}')" class="text-slate-400 hover:text-rose-600 p-0.5" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 12. GENERIC MODULE CARD RENDERER (ALL 18 OTHER FORMATS + CUSTOM FORMATS)
+    // =========================================================================
+    function renderSectionModules(sectionKey, containerId, filteredEntries) {
+      const container = document.getElementById(containerId);
+      const formats = STANDARD_FORMATS.filter(f => f.section === sectionKey);
+      renderFormatCardsIntoContainer(formats, container, filteredEntries);
+    }
+
+    function renderCustomSection(filteredEntries) {
+      const sec = document.getElementById('sec-custom');
+      const navLink = document.getElementById('nav-custom-link');
+      const container = document.getElementById('grid-custom');
+
+      if (!customFormats.length) {
+        sec.classList.add('hidden');
+        navLink.classList.add('hidden');
+        return;
+      }
+      sec.classList.remove('hidden');
+      navLink.classList.remove('hidden');
+      renderFormatCardsIntoContainer(customFormats, container, filteredEntries);
+    }
+
+    function renderFormatCardsIntoContainer(formats, container, filteredEntries) {
+      container.innerHTML = formats.map(fmt => {
+        const rows = filteredEntries.filter(e => e.testType === fmt.id);
+        const canvasId = `chart-mod-${fmt.id}`;
+        const displayFields = fmt.fields.slice(0, 6); // Keep tables crisp & readable
+
+        const tableHeaders = displayFields.map(f => `<th class="px-2.5 py-2">${f.label.replace(/\s*\([^)]*\)/g, '')}</th>`).join('');
+        const tableRows = !rows.length
+          ? `<tr><td colspan="${displayFields.length + 3}" class="px-3 py-5 text-center text-slate-400">No entries yet for ${fmt.title}.</td></tr>`
+          : rows.slice(0, 12).map(r => {
+              const cells = displayFields.map(f => {
+                const val = r.data?.[f.key] ?? '—';
+                if (f.key === 'status') {
+                  const pill = val === 'Compliant' || val === 'Closed' ? 'bg-emerald-50 text-emerald-700'
+                    : val === 'In Progress' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700';
+                  return `<td class="px-2.5 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pill}">${val}</span></td>`;
+                }
+                return `<td class="px-2.5 py-2 text-slate-700">${val}</td>`;
+              }).join('');
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-2.5 py-2 whitespace-nowrap"><div class="font-semibold text-slate-800">${r.date}</div><div class="text-[10px] text-slate-500">${r.plant}</div></td>
+                  ${cells}
+                  <td class="px-2.5 py-2 text-right whitespace-nowrap no-print">
+                    <button onclick="openEditEntry('${r.id}')" class="text-slate-400 hover:text-brand-600 p-1" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i></button>
+                    <button onclick="confirmDeleteEntry('${r.id}')" class="text-slate-400 hover:text-rose-600 p-1" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i></button>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col print-break-inside-avoid">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-bold text-slate-900">${fmt.title}</h3>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">${rows.length} logs</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${fmt.isCode || 'Custom Test Format'}</p>
+              </div>
+              <button onclick="openDailyEntryModal('${fmt.id}')" class="no-print inline-flex items-center gap-1 px-2.5 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 text-[11px] font-semibold rounded-lg transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+              </button>
+            </div>
+
+            <div class="chart-box-sm mb-4">
+              <canvas id="${canvasId}"></canvas>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200 mt-auto max-h-60 overflow-y-auto">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-2.5 py-2">Date / Plant</th>
+                    ${tableHeaders}
+                    <th class="px-2.5 py-2 text-right no-print">Act</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Now render each module's Chart.js visualization
+      formats.forEach(fmt => {
+        const rows = filteredEntries.filter(e => e.testType === fmt.id);
+        renderModuleChart(fmt, rows);
+      });
+    }
+
+    function renderModuleChart(fmt, rows) {
+      const canvasId = `chart-mod-${fmt.id}`;
+      const labelField = fmt.fields.find(f => f.labelField) || fmt.fields[0];
+      const metricFields = fmt.fields.filter(f => f.metric || (f.type === 'number' && !fmt.fields.some(x => x.metric)));
+
+      // Pie / Doughnut by Category Sum or Status Count
+      if (fmt.chartType === 'pie' || fmt.chartType === 'pieCount') {
+        const groups = {};
+        rows.forEach(r => {
+          const key = r.data?.[labelField.key] || r.plant || 'Other';
+          const val = fmt.chartType === 'pieCount' ? 1 : (Number(r.data?.[metricFields[0]?.key]) || 0);
+          groups[key] = (groups[key] || 0) + val;
+        });
+        const labels = Object.keys(groups);
+        const values = Object.values(groups);
+        createOrUpdateChart(canvasId, {
+          type: 'doughnut',
+          data: {
+            labels: labels.length ? labels : ['No Data'],
+            datasets: [{ data: values.length ? values : [1], backgroundColor: labels.length ? CHART_COLORS.palette : ['#E2E8F0'], borderWidth: 2, borderColor: '#fff' }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, cutout: '55%',
+            plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 } } } }
+          }
+        });
+        return;
+      }
+
+      // Bar / Stacked Bar / Line Charts
+      const chartRows = [...rows].reverse().slice(-12);
+      const labels = chartRows.map(r => {
+        const lbl = r.data?.[labelField.key];
+        return lbl ? `${lbl} (${r.plant.slice(0, 3)})` : `${r.date} (${r.plant.slice(0, 3)})`;
+      });
+
+      const datasets = metricFields.slice(0, 4).map((mf, idx) => ({
+        label: mf.label,
+        data: chartRows.map(r => Number(r.data?.[mf.key]) || 0),
+        backgroundColor: CHART_COLORS.palette[idx % CHART_COLORS.palette.length],
+        borderColor: CHART_COLORS.palette[idx % CHART_COLORS.palette.length],
+        borderRadius: fmt.chartType === 'line' ? 0 : 5,
+        tension: 0.3,
+        fill: false
+      }));
+
+      // Optional IS Limit line (e.g. 75-Micron Fines 15% limit)
+      if (fmt.limitLine && labels.length) {
+        datasets.push({
+          type: 'line',
+          label: `IS Max Limit (${fmt.limitLine}%)`,
+          data: labels.map(() => fmt.limitLine),
+          borderColor: CHART_COLORS.rose,
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0
+        });
+      }
+
+      createOrUpdateChart(canvasId, {
+        type: fmt.chartType === 'line' ? 'line' : 'bar',
+        data: { labels: labels.length ? labels : ['No Data'], datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } },
+          scales: {
+            x: { stacked: fmt.chartType === 'stackedBar', ticks: { font: { size: 10 } } },
+            y: { stacked: fmt.chartType === 'stackedBar', beginAtZero: true, grid: { color: '#f1f5f9' } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 13. DAILY ENTRY, EDIT & DELETE CRUD OPERATIONS
+    // =========================================================================
+    function populateFormatDropdowns() {
+      const formats = getAllFormats();
+      const entrySel = document.getElementById('entry-format');
+      const manageSel = document.getElementById('manage-filter-format');
+
+      entrySel.innerHTML = formats.map(f => `<option value="${f.id}">${f.title}</option>`).join('');
+      manageSel.innerHTML = `<option value="All">All Test Formats (${formats.length})</option>` +
+        formats.map(f => `<option value="${f.id}">${f.title}</option>`).join('');
+    }
+
+    window.openDailyEntryModal = function (presetFormatId = null, presetValues = {}) {
+      document.getElementById('entry-edit-id').value = '';
+      document.getElementById('entry-modal-title').textContent = 'New Daily Quality Entry';
+      document.getElementById('entry-save-btn').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i> Save Entry`;
+
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('entry-date').value = today;
+
+      const plantSel = document.getElementById('entry-plant');
+      if (currentUser.role !== 'Super Admin') {
+        plantSel.value = currentUser.plant;
+        plantSel.disabled = true;
+      } else {
+        plantSel.disabled = false;
+        const activeFilterPlant = document.getElementById('filter-plant').value;
+        plantSel.value = activeFilterPlant !== 'All' ? activeFilterPlant : PLANTS[0];
+      }
+
+      const fmtSel = document.getElementById('entry-format');
+      fmtSel.disabled = false;
+      if (presetFormatId) fmtSel.value = presetFormatId;
+
+      renderDynamicEntryFields(presetValues);
+      openModal('entry-modal');
+      lucide.createIcons();
+    };
+
+    window.openEditEntry = function (entryId) {
+      const entry = allEntries.find(e => e.id === entryId);
+      if (!entry) return;
+
+      // Plant user RBAC check
+      if (currentUser.role !== 'Super Admin' && entry.plant !== currentUser.plant) {
+        showToast('You can only edit entries for your assigned plant.', 'error');
+        return;
+      }
+
+      document.getElementById('entry-edit-id').value = entry.id;
+      document.getElementById('entry-modal-title').textContent = 'Edit Quality Entry';
+      document.getElementById('entry-save-btn').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i> Update Entry`;
+
+      document.getElementById('entry-date').value = entry.date || '';
+      document.getElementById('entry-plant').value = entry.plant || PLANTS[0];
+      document.getElementById('entry-format').value = entry.testType;
+      document.getElementById('entry-format').disabled = true;
+
+      renderDynamicEntryFields(entry.data || {});
+      openModal('entry-modal');
+      lucide.createIcons();
+    };
+
+    window.renderDynamicEntryFields = function (values = {}) {
+      const fmtId = document.getElementById('entry-format').value;
+      const fmt = getFormatById(fmtId);
+      const container = document.getElementById('entry-dynamic-fields');
+      if (!fmt) return;
+
+      container.innerHTML = fmt.fields.map(f => {
+        const val = values[f.key] !== undefined ? values[f.key] : '';
+        if (f.type === 'select') {
+          const opts = (f.options || []).map(o => `<option value="${o}" ${val === o ? 'selected' : ''}>${o}</option>`).join('');
+          return `
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">${f.label}</label>
+              <select data-field-key="${f.key}" class="entry-dyn-input w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none">${opts}</select>
+            </div>
+          `;
+        }
+        return `
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">${f.label} ${f.unit ? `<span class="text-slate-400 font-normal">(${f.unit})</span>` : ''}</label>
+            <input type="${f.type === 'number' ? 'number' : 'text'}" step="${f.step || 'any'}" data-field-key="${f.key}" value="${val}"
+              placeholder="Enter ${f.label}"
+              class="entry-dyn-input w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 outline-none" />
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.saveEntryForm = async function () {
+      const editId = document.getElementById('entry-edit-id').value;
+      const date = document.getElementById('entry-date').value;
+      const plant = currentUser.role === 'Super Admin'
+        ? document.getElementById('entry-plant').value
+        : currentUser.plant;
+      const testType = document.getElementById('entry-format').value;
+
+      if (!date || !plant || !testType) {
+        showToast('Please fill Date, Plant, and Test Format.', 'error');
+        return;
+      }
+
+      const dataObj = {};
+      document.querySelectorAll('.entry-dyn-input').forEach(inp => {
+        const key = inp.getAttribute('data-field-key');
+        dataObj[key] = inp.type === 'number' && inp.value !== '' ? Number(inp.value) : inp.value;
+      });
+
+      const payload = {
+        date,
+        month: date.slice(0, 7),
+        plant,
+        testType,
+        data: dataObj,
+        createdBy: currentUser.email,
+        updatedAt: new Date().toISOString(),
+        isSample: false
+      };
+
+      try {
+        if (isCloudMode && firebaseUser) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'qc_entries');
+          if (editId) {
+            await updateDoc(doc(colRef, editId), payload);
+          } else {
+            await addDoc(colRef, payload);
+          }
+        } else {
+          if (editId) {
+            const idx = allEntries.findIndex(e => e.id === editId);
+            if (idx > -1) allEntries[idx] = { id: editId, ...payload };
+          } else {
+            allEntries.unshift({ id: 'loc-' + Date.now(), ...payload });
+          }
+          renderDashboard();
+        }
+
+        await syncToLinkedLocalFile();
+        closeModal('entry-modal');
+        if (!document.getElementById('manage-modal').classList.contains('hidden')) renderManageTable();
+        showToast(editId ? 'Entry updated & dashboard recalculated!' : 'Daily entry saved to storage!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error saving entry: ' + err.message, 'error');
+      }
+    };
+
+    window.confirmDeleteEntry = function (entryId) {
+      showConfirmModal(
+        'Delete Quality Entry',
+        'Are you sure you want to permanently delete this entry? The dashboard charts and totals will recalculate immediately.',
+        async () => {
+          try {
+            if (isCloudMode && firebaseUser) {
+              await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_entries', entryId));
+            } else {
+              allEntries = allEntries.filter(e => e.id !== entryId);
+              renderDashboard();
+            }
+            await syncToLinkedLocalFile();
+            if (!document.getElementById('manage-modal').classList.contains('hidden')) renderManageTable();
+            showToast('Entry deleted.', 'success');
+          } catch (err) {
+            showToast('Delete failed: ' + err.message, 'error');
+          }
+        }
+      );
+    };
+
+    // =========================================================================
+    // 14. MANAGE ENTRIES MODAL
+    // =========================================================================
+    window.openManageEntriesModal = function () {
+      openModal('manage-modal');
+      renderManageTable();
+    };
+
+    window.renderManageTable = function () {
+      const fmtFilter = document.getElementById('manage-filter-format').value;
+      const q = document.getElementById('manage-search').value.trim().toLowerCase();
+
+      const rows = getFilteredEntries(false).filter(e => {
+        if (fmtFilter !== 'All' && e.testType !== fmtFilter) return false;
+        if (q) {
+          const hay = `${e.date} ${e.plant} ${e.testType} ${JSON.stringify(e.data)} ${e.createdBy}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('manage-count').textContent = `${rows.length} entries`;
+      const tbody = document.getElementById('manage-table-body');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No matching entries found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const fmt = getFormatById(r.testType);
+        const summary = Object.entries(r.data || {}).slice(0, 4).map(([k, v]) => `<span class="inline-block bg-slate-100 px-1.5 py-0.5 rounded mr-1 mb-0.5"><b>${k}:</b> ${v}</span>`).join('');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">${r.date}</td>
+            <td class="px-3 py-2.5 font-medium text-brand-700">${r.plant}</td>
+            <td class="px-3 py-2.5 font-medium text-slate-700">${fmt ? fmt.title : r.testType}</td>
+            <td class="px-3 py-2.5 text-[11px] text-slate-600">${summary}</td>
+            <td class="px-3 py-2.5 text-[11px] text-slate-500">${r.createdBy || '—'}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">
+              <button onclick="openEditEntry('${r.id}')" class="px-2 py-1 text-brand-700 hover:bg-brand-50 rounded-lg font-semibold">Edit</button>
+              <button onclick="confirmDeleteEntry('${r.id}')" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded-lg font-semibold">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // =========================================================================
+    // 15. TEAM ACCESS MANAGEMENT, SHARE LINK & LOGO UPLOAD
+    // =========================================================================
+    window.openTeamShareModal = function () {
+      document.getElementById('share-app-url').value = window.location.href;
+      renderTeamUsersTable();
+      openModal('team-modal');
+      lucide.createIcons();
+    };
+
+    window.copyShareLink = function () {
+      const inp = document.getElementById('share-app-url');
+      inp.select();
+      inp.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Shareable app link copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Please select and copy the link manually.', 'info');
+      }
+    };
+
+    function renderTeamUsersTable() {
+      const tbody = document.getElementById('team-users-table');
+      if (!tbody) return;
+      tbody.innerHTML = userAccessList.map(u => {
+        const isDefault = u.email.toLowerCase() === DEFAULT_SUPER_ADMIN;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-semibold text-slate-800">${u.name || '—'}</td>
+            <td class="px-3 py-2.5 text-slate-600">${u.email}</td>
+            <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-700">${u.plant}</span></td>
+            <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.role === 'Super Admin' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}">${u.role}</span></td>
+            <td class="px-3 py-2.5 text-right">
+              ${isDefault ? '<span class="text-[10px] text-slate-400 font-medium">Primary Admin</span>' :
+                `<button onclick="revokeTeamUser('${u.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Revoke</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.saveTeamUser = async function (e) {
+      e.preventDefault();
+      const name = document.getElementById('new-user-name').value.trim();
+      const email = document.getElementById('new-user-email').value.trim().toLowerCase();
+      const plant = document.getElementById('new-user-plant').value;
+      const role = plant === 'All' ? 'Super Admin' : 'Plant Engineer';
+
+      if (!name || !email) return;
+
+      const userDoc = { name, email, plant, role, active: true, updatedAt: new Date().toISOString() };
+      try {
+        if (isCloudMode && firebaseUser) {
+          const safeId = email.replace(/[^a-z0-9]/g, '_');
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_user_access', safeId), userDoc);
+        } else {
+          userAccessList.push({ id: 'u-' + Date.now(), ...userDoc });
+          renderTeamUsersTable();
+        }
+        document.getElementById('add-user-form').reset();
+        showToast(`Access granted to ${email} (${plant})`, 'success');
+      } catch (err) {
+        showToast('Failed to save user: ' + err.message, 'error');
+      }
+    };
+
+    window.revokeTeamUser = function (userId) {
+      showConfirmModal('Revoke Team Access', 'This user will no longer be able to sign in with their email.', async () => {
+        try {
+          if (isCloudMode && firebaseUser) {
+            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_user_access', userId));
+          } else {
+            userAccessList = userAccessList.filter(u => u.id !== userId);
+            renderTeamUsersTable();
+          }
+          showToast('User access revoked.', 'success');
+        } catch (err) {
+          showToast('Error revoking access: ' + err.message, 'error');
+        }
+      });
+    };
+
+    window.handleLogoUpload = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+          // Resize to max 300px height so it stays lightweight for Firestore
+          const canvas = document.createElement('canvas');
+          const maxH = 240;
+          const scale = Math.min(1, maxH / img.height);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/png', 0.85);
+
+          try {
+            if (isCloudMode && firebaseUser) {
+              await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_app_settings', 'branding'), {
+                logoDataUrl: dataUrl, updatedAt: new Date().toISOString()
+              });
+            } else {
+              customLogoDataUrl = dataUrl;
+              renderBrandLogos();
+            }
+            showToast('Custom company logo saved!', 'success');
+          } catch (err) {
+            showToast('Failed to save logo: ' + err.message, 'error');
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.resetDefaultLogo = async function () {
+      try {
+        if (isCloudMode && firebaseUser) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_app_settings', 'branding'), {
+            logoDataUrl: null, updatedAt: new Date().toISOString()
+          });
+        } else {
+          customLogoDataUrl = null;
+          renderBrandLogos();
+        }
+        showToast('Restored default Concrete OEM vector logo.', 'success');
+      } catch (err) {
+        showToast('Reset failed: ' + err.message, 'error');
+      }
+    };
+
+    // =========================================================================
+    // 16. CUSTOM / ADDITIONAL TEST FORMAT BUILDER (Super Admin)
+    // =========================================================================
+    window.openCustomFormatModal = function () {
+      document.getElementById('cf-name').value = '';
+      document.getElementById('cf-iscode').value = '';
+      document.getElementById('cf-fields-container').innerHTML = '';
+      addCustomFieldRow('Sample / Grade', 'text', '', false);
+      addCustomFieldRow('Test Result', 'number', 'MPa', true);
+      renderExistingCustomFormats();
+      openModal('custom-format-modal');
+    };
+
+    window.addCustomFieldRow = function (label = '', type = 'number', unit = '', isMetric = true) {
+      const wrap = document.getElementById('cf-fields-container');
+      const div = document.createElement('div');
+      div.className = 'cf-field-row grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200';
+      div.innerHTML = `
+        <input type="text" placeholder="Field Label" value="${label}" class="cf-f-label col-span-4 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none" />
+        <select class="cf-f-type col-span-3 px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none">
+          <option value="number" ${type === 'number' ? 'selected' : ''}>Number</option>
+          <option value="text" ${type === 'text' ? 'selected' : ''}>Text</option>
+        </select>
+        <input type="text" placeholder="Unit" value="${unit}" class="cf-f-unit col-span-2 px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none" />
+        <label class="col-span-2 flex items-center gap-1 text-[10px] font-semibold text-slate-600 cursor-pointer">
+          <input type="checkbox" class="cf-f-metric rounded text-brand-600" ${isMetric ? 'checked' : ''} /> Chart
+        </label>
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-slate-400 hover:text-rose-600 text-center font-bold">×</button>
+      `;
+      wrap.appendChild(div);
+    };
+
+    function renderExistingCustomFormats() {
+      const wrap = document.getElementById('existing-cf-wrap');
+      const list = document.getElementById('existing-cf-list');
+      if (!customFormats.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      list.innerHTML = customFormats.map(cf => `
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+          <div><strong class="text-slate-800">${cf.title}</strong> <span class="text-slate-500">(${cf.chartType} • ${cf.fields.length} fields)</span></div>
+          <button onclick="deleteCustomFormat('${cf.id}')" class="text-rose-600 font-semibold hover:underline">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    window.saveCustomFormat = async function () {
+      const name = document.getElementById('cf-name').value.trim();
+      const isCode = document.getElementById('cf-iscode').value.trim() || 'Custom Format';
+      const chartType = document.getElementById('cf-chart-type').value;
+
+      if (!name) {
+        showToast('Please enter a Test Format Name.', 'error');
+        return;
+      }
+
+      const fields = [];
+      document.querySelectorAll('.cf-field-row').forEach((row, idx) => {
+        const label = row.querySelector('.cf-f-label').value.trim();
+        const type = row.querySelector('.cf-f-type').value;
+        const unit = row.querySelector('.cf-f-unit').value.trim();
+        const metric = row.querySelector('.cf-f-metric').checked && type === 'number';
+        if (label) {
+          const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + idx;
+          fields.push({ key, label, type, unit, metric, labelField: idx === 0 });
+        }
+      });
+
+      if (!fields.length) {
+        showToast('Please add at least one field.', 'error');
+        return;
+      }
+
+      const id = 'custom_' + Date.now();
+      const formatDoc = {
+        id,
+        title: name,
+        sheetName: name.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 28),
+        section: 'custom',
+        isCode,
+        chartType,
+        fields
+      };
+
+      try {
+        if (isCloudMode && firebaseUser) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_custom_formats', id), formatDoc);
+        } else {
+          customFormats.push(formatDoc);
+          populateFormatDropdowns();
+          renderDashboard();
+        }
+        closeModal('custom-format-modal');
+        showToast(`New test format "${name}" added to Daily Entry & Dashboard!`, 'success');
+      } catch (err) {
+        showToast('Error creating format: ' + err.message, 'error');
+      }
+    };
+
+    window.deleteCustomFormat = function (id) {
+      showConfirmModal('Delete Custom Format', 'Remove this custom test format from the dashboard?', async () => {
+        if (isCloudMode && firebaseUser) {
+          await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_custom_formats', id));
+        } else {
+          customFormats = customFormats.filter(f => f.id !== id);
+          populateFormatDropdowns();
+          renderDashboard();
+        }
+        renderExistingCustomFormats();
+        showToast('Custom format removed.', 'success');
+      });
+    };
+
+    // =========================================================================
+    // 17. MAIN SYSTEM STORAGE (FILE SYSTEM ACCESS API) & EXCEL IMPORT/EXPORT
+    // =========================================================================
+    window.openStorageModal = function () {
+      openModal('storage-modal');
+      lucide.createIcons();
+    };
+
+    window.linkLocalSystemFile = async function () {
+      if (!window.showSaveFilePicker) {
+        showToast('Direct folder linking is restricted in this browser iframe — downloading JSON backup instead.', 'info');
+        downloadJsonBackup();
+        return;
+      }
+      try {
+        localFileHandle = await window.showSaveFilePicker({
+          suggestedName: 'Concrete_OEM_QC_System_Storage.json',
+          types: [{ description: 'JSON Database File', accept: { 'application/json': ['.json'] } }]
+        });
+        await syncToLinkedLocalFile();
+        document.getElementById('local-file-status-pill').textContent = 'Linked & Auto-Syncing';
+        document.getElementById('local-file-status-pill').className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 shrink-0';
+        document.getElementById('local-sync-dot').classList.remove('hidden');
+        showToast('Main System Storage file linked! Every entry will now auto-save locally.', 'success');
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          showToast('Local file link fallback: downloading JSON backup.', 'info');
+          downloadJsonBackup();
+        }
+      }
+    };
+
+    async function syncToLinkedLocalFile() {
+      if (!localFileHandle) return;
+      try {
+        const writable = await localFileHandle.createWritable();
+        await writable.write(JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          app: 'Concrete OEM Quality Testing Dashboard',
+          entries: allEntries,
+          customFormats,
+          userAccessList
+        }, null, 2));
+        await writable.close();
+      } catch (err) {
+        console.warn('Local file auto-sync skipped:', err.message);
+      }
+    }
+
+    window.downloadJsonBackup = function () {
+      const blob = new Blob([JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        entries: allEntries,
+        customFormats
+      }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Concrete_OEM_QC_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('System JSON backup downloaded!', 'success');
+    };
+
+    window.importJsonBackup = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+          let count = 0;
+          for (const item of importedEntries) {
+            const { id, ...rest } = item;
+            if (isCloudMode && firebaseUser) {
+              await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'qc_entries'), rest);
+            } else {
+              allEntries.push({ id: 'imp-' + Date.now() + '-' + count, ...rest });
+            }
+            count++;
+          }
+          if (!isCloudMode) renderDashboard();
+          showToast(`Imported ${count} entries from JSON backup!`, 'success');
+        } catch (err) {
+          showToast('Invalid JSON backup file: ' + err.message, 'error');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // Export all 20 formats (+ custom) to Multi-Sheet Excel (.xlsx)
+    window.exportToExcel = function () {
+      const wb = XLSX.utils.book_new();
+      const formats = getAllFormats();
+
+      formats.forEach(fmt => {
+        const rows = getFilteredEntries(false)
+          .filter(e => e.testType === fmt.id)
+          .map(e => {
+            const flat = { Date: e.date, Month: e.month, Plant: e.plant };
+            fmt.fields.forEach(f => { flat[f.label] = e.data?.[f.key] ?? ''; });
+            flat.LoggedBy = e.createdBy || '';
+            return flat;
+          });
+
+        // Always create the sheet with headers even if empty (format template!)
+        const headerRow = ['Date', 'Month', 'Plant', ...fmt.fields.map(f => f.label), 'LoggedBy'];
+        const ws = rows.length
+          ? XLSX.utils.json_to_sheet(rows, { header: headerRow })
+          : XLSX.utils.aoa_to_sheet([headerRow]);
+        XLSX.utils.book_append_sheet(wb, ws, (fmt.sheetName || fmt.id).slice(0, 31));
+      });
+
+      XLSX.writeFile(wb, `Concrete_OEM_Quality_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('20-sheet Excel workbook exported!', 'success');
+    };
+
+    // Import from 20-Sheet Excel (.xlsx)
+    window.importFromExcel = function (event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const formats = getAllFormats();
+          let imported = 0;
+
+          for (const sheetName of wb.SheetNames) {
+            const matchedFmt = formats.find(f =>
+              f.sheetName.toLowerCase() === sheetName.toLowerCase() ||
+              sheetName.toLowerCase().includes(f.id.toLowerCase()) ||
+              f.title.toLowerCase().includes(sheetName.toLowerCase())
+            );
+            if (!matchedFmt) continue;
+
+            const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName]);
+            for (const row of jsonRows) {
+              const dateVal = String(row.Date || row.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+              const plantVal = PLANTS.includes(row.Plant || row.plant) ? (row.Plant || row.plant) : (currentUser.plant !== 'All' ? currentUser.plant : PLANTS[0]);
+              const dataObj = {};
+              matchedFmt.fields.forEach(f => {
+                const raw = row[f.label] ?? row[f.key] ?? '';
+                dataObj[f.key] = f.type === 'number' && raw !== '' ? Number(raw) : raw;
+              });
+
+              const payload = {
+                date: dateVal,
+                month: dateVal.slice(0, 7),
+                plant: plantVal,
+                testType: matchedFmt.id,
+                data: dataObj,
+                createdBy: currentUser.email,
+                updatedAt: new Date().toISOString(),
+                isSample: false
+              };
+
+              if (isCloudMode && firebaseUser) {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'qc_entries'), payload);
+              } else {
+                allEntries.push({ id: 'xls-' + Date.now() + '-' + imported, ...payload });
+              }
+              imported++;
+            }
+          }
+
+          if (!isCloudMode) renderDashboard();
+          await syncToLinkedLocalFile();
+          showToast(`Imported ${imported} entries from Excel workbook!`, 'success');
+        } catch (err) {
+          showToast('Excel import failed: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    // =========================================================================
+    // 18. OPTIONAL SAMPLE FORMAT DATA LOADER & CLEARER (Database Starts Clean)
+    // =========================================================================
+    window.loadSampleFormatData = async function () {
+      const sampleRecords = [];
+      const addSample = (date, plant, testType, data) => {
+        sampleRecords.push({
+          date, month: date.slice(0, 7), plant, testType, data,
+          createdBy: currentUser?.email || DEFAULT_SUPER_ADMIN,
+          updatedAt: new Date().toISOString(),
+          isSample: true
+        });
+      };
+
+      // Multi-month Production, Rejections & Wastages across all 5 plants
+      const plantVolumes = {
+        Hoskote: [4850, 5000, 18.5, 11.2],
+        Vishwanathapura: [4120, 4400, 14.0, 9.5],
+        Sarjapura: [5340, 5500, 21.0, 13.8],
+        Bagaluru: [3890, 4200, 12.5, 8.4],
+        Madurai: [3210, 3500, 9.0, 6.2]
+      };
+
+      PLANTS.forEach((p, idx) => {
+        const [v, t, r, w] = plantVolumes[p];
+        // Oct 2026
+        addSample('2026-10-15', p, 'production', { totalProd: v, targetProd: t });
+        addSample('2026-10-18', p, 'rejections', { category: idx % 2 === 0 ? 'Slump Loss' : 'Delayed Transit', qty: r, remarks: 'Traffic delay / workability drop' });
+        addSample('2026-10-20', p, 'wastages', { category: idx % 2 === 0 ? 'Leftover Return' : 'Spillage / Washout', qty: w, remarks: 'End-of-day pour balance' });
+        // Nov 2026
+        addSample('2026-11-12', p, 'production', { totalProd: +(v * 1.04).toFixed(1), targetProd: t });
+        addSample('2026-11-14', p, 'rejections', { category: 'High Temperature', qty: +(r * 0.8).toFixed(1), remarks: 'Afternoon ambient spike' });
+        addSample('2026-11-16', p, 'wastages', { category: 'Pipeline Slurry', qty: +(w * 0.9).toFixed(1), remarks: 'Pump priming' });
+
+        // Sieve Analysis: 20 mm, 12.5 mm, C Sand
+        addSample('2026-11-10', p, 'caSieve', { size: '20 mm', sieve40: 100, sieve20: 97.4 - idx * 0.3, sieve12_5: 68.2 + idx, sieve10: 38.5 + idx, sieve4_75: 3.2 + idx * 0.4 });
+        addSample('2026-11-10', p, 'caSieve', { size: '12.5 mm', sieve40: 100, sieve20: 100, sieve12_5: 94.5 - idx * 0.5, sieve10: 62.0 + idx * 2, sieve4_75: 4.5 + idx * 0.5 });
+        addSample('2026-11-10', p, 'faSieve', { zone: 'Zone II', s10: 100, s4_75: 96.2, s2_36: 84.5 - idx, s1_18: 66.0 + idx, s600: 46.5, s300: 19.2, s150: 6.4 });
+
+        // Physical Aggregate Tests
+        addSample('2026-11-11', p, 'flakinessElongation', { source: `Quarry-${idx + 1}`, flakiness: 11.4 + idx * 0.6, elongation: 13.8 + idx * 0.5 });
+        addSample('2026-11-11', p, 'impactValue', { size: '20 mm', aiv: 16.5 + idx * 1.1 });
+        addSample('2026-11-11', p, 'caBulkDensity', { size: '20 mm', loose: 1465 + idx * 10, rodded: 1615 + idx * 12 });
+        addSample('2026-11-11', p, 'faBulkDensity', { material: 'CSS', loose: 1580 + idx * 15, rodded: 1730 + idx * 10 });
+        addSample('2026-11-12', p, 'mic75Test', { batch: `B-${101 + idx}`, value: 9.8 + idx * 0.9 });
+        addSample('2026-11-12', p, 'specificGravity', { material: idx % 2 === 0 ? '20 mm' : 'CSS', value: +(2.64 + idx * 0.02).toFixed(2) });
+        addSample('2026-11-12', p, 'waterAbsorption', { material: idx % 2 === 0 ? '20 mm' : 'CSS', value: +(0.65 + idx * 0.18).toFixed(2) });
+
+        // Cement, SCM, Water, Admixtures, Raw Materials
+        addSample('2026-10-22', p, 'cementTests', { brand: 'OPC 53 UltraTech', consistency: 29.5, ist: 135, fst: 265, mic90: 1.8, str3d: 32.5, str7d: 44.2, str28d: 58.4 + idx * 0.6 });
+        addSample('2026-11-15', p, 'cementTests', { brand: 'OPC 53 JSW', consistency: 29.0, ist: 142, fst: 270, mic90: 1.6, str3d: 33.8, str7d: 45.6, str28d: 60.1 + idx * 0.5 });
+        addSample('2026-11-14', p, 'ggbsFlyash', { material: idx % 2 === 0 ? 'GGBS' : 'Fly-Ash (Class F)', mic45: 4.2 + idx * 0.5, blaine: 385 + idx * 12 });
+        addSample('2026-11-14', p, 'waterTests', { source: 'Borewell-1', ph: 7.4, chlorides: 145 + idx * 18, sulphates: 82 + idx * 9, tds: 490 + idx * 40, suspended: 32, status: 'Compliant' });
+        addSample('2026-11-15', p, 'admixtures', { brand: 'Fosroc Auramix', type: 'PCE', relDensity: 1.095, ph: 6.4, dryMaterial: 34.5, chloride: 0.02, dosage: 0.85 });
+        addSample('2026-11-16', p, 'rawMaterialsWeighted', { material: '20 mm Aggregate', consumedMT: 1450 + idx * 180, testMetric: 'AIV', avgVal: 17.2 + idx * 0.4, unit: '%' });
+
+        // Trials, Technicians, Complaints
+        addSample('2026-11-15', p, 'trials', { grade: ['M25', 'M30', 'M40', 'M35', 'M20'][idx], labTrials: 5 + idx, customerTrials: 3, ctTrials: 2 });
+        addSample('2026-11-16', p, 'technicians', { name: ['Karthik R', 'Suresh M', 'Naveen K', 'Arun V', 'Prakash S'][idx], role: 'QC Engineer', strengthTests: 42 + idx * 4, slumpPhysical: 68 + idx * 5, visualTests: 90 + idx * 6 });
+        addSample('2026-11-17', p, 'complaints', { customer: `Infra Project ${idx + 1}`, issue: 'Slump retention at site', rootCause: 'Transit > 90 min', capa: 'Adjusted PCE dosage', status: idx < 3 ? 'Closed' : idx === 3 ? 'In Progress' : 'Open' });
+      });
+
+      showToast('Loading sample format data across all 5 plants & 20 formats...', 'info');
+      try {
+        if (isCloudMode && firebaseUser) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'qc_entries');
+          await Promise.all(sampleRecords.map(rec => addDoc(colRef, rec)));
+        } else {
+          sampleRecords.forEach((rec, i) => allEntries.push({ id: 'smp-' + Date.now() + '-' + i, ...rec }));
+          renderDashboard();
+        }
+        closeModal('storage-modal');
+        showToast(`Loaded ${sampleRecords.length} sample entries!`, 'success');
+      } catch (err) {
+        showToast('Error loading sample data: ' + err.message, 'error');
+      }
+    };
+
+    window.confirmClearSampleData = function () {
+      const samples = allEntries.filter(e => e.isSample);
+      if (!samples.length) {
+        showToast('No sample records found to clear.', 'info');
+        return;
+      }
+      showConfirmModal(
+        'Clear Sample Data',
+        `Remove all ${samples.length} sample entries? Your real daily entries will NOT be touched.`,
+        async () => {
+          try {
+            if (isCloudMode && firebaseUser) {
+              await Promise.all(samples.map(s => deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'qc_entries', s.id))));
+            } else {
+              allEntries = allEntries.filter(e => !e.isSample);
+              renderDashboard();
+            }
+            showToast('Sample data cleared cleanly!', 'success');
+          } catch (err) {
+            showToast('Error clearing sample data: ' + err.message, 'error');
+          }
+        }
+      );
+    };
+
+    // =========================================================================
+    // 19. UI MODAL, CONFIRMATION & TOAST HELPERS
+    // =========================================================================
+    window.openModal = function (id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    };
+
+    window.closeModal = function (id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    };
+
+    function showConfirmModal(title, message, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onOk;
+      openModal('confirm-modal');
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
+      confirmCallback = null;
+      closeModal('confirm-modal');
+    });
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+      const cb = confirmCallback;
+      confirmCallback = null;
+      closeModal('confirm-modal');
+      if (cb) await cb();
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-75 hover:opacity-100 font-bold">×</button>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.remove(); }, 4200);
+    }
+
+    // =========================================================================
+    // 20. BOOTSTRAP ON PAGE LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderBrandLogos();
+      lucide.createIcons();
+      initFirebaseAndListeners();
+    });
+  </script>
+</body>
+</html>
